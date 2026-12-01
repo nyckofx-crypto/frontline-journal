@@ -62,8 +62,13 @@ export default async (request, context) => {
     '<meta name="twitter:image" content="' + e(image) + '">',
   ].join("\n");
 
-  let out = html.replace(/<!--og-->[\s\S]*?<!--\/og-->/, () => "<!--og-->" + block + "<!--/og-->");
-  if (match) out = out.replace(/<title>[^<]*<\/title>/, () => "<title>" + e(title) + " · Frontline Journal</title>");
+  // Remove any existing preview tags (works even if Netlify minified the HTML and stripped comments),
+  // then put the new ones at the very top of <head>.
+  let out = html
+    .replace(/<!--og-->[\s\S]*?<!--\/og-->/g, "")
+    .replace(/<meta\s+(?:property|name)=["']?(?:og:[\w:.-]+|twitter:[\w:.-]+|description)["']?[^>]*>/gi, "");
+  out = out.replace(/<head[^>]*>/i, (m) => m + block);
+  if (match) out = out.replace(/<title>[^<]*<\/title>/i, () => "<title>" + e(title) + " · Frontline Journal</title>");
   return done(out);
 };
 
