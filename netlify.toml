@@ -1,0 +1,12 @@
+[[edge_functions]]
+  path = "/a/*"
+  function = "og"
+
+[[edge_functions]]
+  path = "/"
+  function = "og"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
