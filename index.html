@@ -200,6 +200,7 @@ async function postComment(b){
  b.disabled=false;b.textContent=old;
  if(r.error){const m=r.error.message||'';ce.textContent=/Links|wait a moment|limit|busy/i.test(m)?m:'Could not post your comment. Please check your connection and try again.';return}
  store.setItem('fj-reader',JSON.stringify({n,l}));
+ f.elements.b.value='';
  await loadComments(post);say('Comment posted ✓');
 }
 
@@ -388,7 +389,7 @@ async function route(){
   const post=POSTS.find(p=>p.slug===h),cat=CATS.find(c=>c.id===h),page=PAGES[h];
   if(post){
    document.title=post.title+' · Frontline Journal';
-   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+' · '+post.date+' · '+rt(post.body)+' min read</div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+body(post.body)+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+share(post)+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
+   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+' · '+post.date+' · '+rt(post.body)+' min read</div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+body(post.body)+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
    document.body.classList.add('reading');rpu();loadComments(post);
   } else if(cat){
    const list=POSTS.filter(p=>p.cat===cat.id);
