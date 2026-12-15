@@ -126,6 +126,8 @@ input[type=date]{max-width:100%;min-width:0;-webkit-appearance:none;appearance:n
 .oi .d.soon{background:#fdebd3;color:#8a4b08;border-color:#f0c58f}
 :root[data-theme="dark"] .oi .d.soon{background:#3a2a10;color:#ffcf8f;border-color:#6b4a1a}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .oi .d.soon{background:#3a2a10;color:#ffcf8f;border-color:#6b4a1a}}
 @media(max-width:759px){.side{order:-1}}
+.welcome{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--royal);border-radius:6px;padding:1.1rem 1.2rem;margin:1.5rem 0}
+.welcome h2{font:800 1.15rem var(--head);margin:0 0 .6rem}.welcome ul,.welcome ol{margin:.2rem 0 1rem;padding-left:1.2rem}.welcome li{margin:.45rem 0;line-height:1.45}
 </style>
 </head>
 <body>
@@ -139,7 +141,7 @@ input[type=date]{max-width:100%;min-width:0;-webkit-appearance:none;appearance:n
 <button type="button" id="bt" aria-label="Back to top" hidden>↑</button>
 <div id="toast" role="status" hidden></div>
 <footer><div class="wrap">
-  <a href="#about">About</a><a href="#editorial-policy">Editorial Policy</a><a href="#contact">Contact</a><a href="#login">Staff</a><button type="button" id="inst" class="ftlink">Add to Home Screen</button>
+  <a href="#about">About</a><a href="#editorial-policy">Editorial Policy</a><a href="#contact">Contact</a><a href="#login">Staff</a><button type="button" id="inst" class="ftlink">Add to Home Screen</button><button type="button" id="tour" class="ftlink">Quick guide</button>
   <p>© 2026 Frontline Journal. Informed, credible, modern.</p>
 </div></footer>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" onload="window.__initSb&&__initSb()"></script>
@@ -204,6 +206,10 @@ async function postComment(b){
  await loadComments(post);say('Comment posted ✓');
 }
 
+
+const welcomeCard=()=>store.getItem('fj-welcome')==='1'?'':'<section class="welcome" aria-label="Quick guide"><h2>New here? A quick guide</h2><ul><li><b>Save</b> any article with ☆ Save, and find it later under “Saved” at the top.</li><li><b>Comment</b> with just your name and level. No account needed.</li><li><b>Opportunities</b> show how many days are left, and closed ones are marked.</li><li><b>Add to Home Screen</b> from the footer to open the site like an app.</li></ul><button type="button" class="btn" data-a="wel">Got it</button></section>';
+const sgKey=()=>'fj-staffguide-'+(ME?ME.id:'');
+const staffGuide=()=>store.getItem(sgKey())==='1'?'':'<section class="welcome" aria-label="How publishing works"><h2>How publishing works</h2><ol><li><b>Write.</b> Tap “New article”. Your text is kept on this phone while you type.</li><li><b>Submit.</b> Writers tap “Submit for review” when the article is ready.</li><li><b>Review.</b> Editors choose “Approve” or “Request changes” and leave a note. The Editor-in-Chief gives the final approval.</li><li><b>Publish.</b> Once an article is approved for publishing, tap “Publish”. “Unpublish” takes it down again.</li><li><b>Opportunities.</b> Add the official link and the deadline, and tap “Mark verified” after checking them.</li></ol><p class="meta">Cards marked “Your turn” are waiting for you.</p><button type="button" class="btn" data-a="sg">Got it</button></section>';
 const link=p=>location.origin+'/a/'+p.slug;
 const share=p=>'<div class="row share">'+(navigator.share?'<button type="button" class="btn" data-a="nshare" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share…</button>':'')+bmBtn(p)+'<a class="btn alt" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div>';
 const related=p=>{const L=POSTS.filter(x=>x.cat===p.cat&&x.slug!==p.slug).slice(0,3);return L.length?'<h2 class="sec" style="margin-top:2.5rem">More in '+esc(catName(p.cat))+'</h2>'+L.map(item).join(''):''};
@@ -280,7 +286,7 @@ function acts(a){
  return o;
 }
 const form=(inner)=>'<div class="page"><div class="dnav">'+inner+'</div>';
-const dnav=()=>'<p class="meta">Signed in as '+esc(ME.name)+' · '+ROLES[ME.role]+'</p><p class="dlinks"><a href="#dashboard">Dashboard</a><a href="#write" data-a="new">New article</a><a href="#profile">My profile</a>'+(ME.role==='editor_in_chief'?'<a href="#team">Team</a><a href="#sections">Sections</a>':'')+(['editor_in_chief','publishing_admin'].includes(ME.role)?'<a href="#pages">Pages</a>':'')+'<a href="#" data-a="out">Sign out</a></p>';
+const dnav=()=>'<p class="meta">Signed in as '+esc(ME.name)+' · '+ROLES[ME.role]+'</p><p class="dlinks"><a href="#dashboard">Dashboard</a><a href="#write" data-a="new">New article</a><a href="#profile">My profile</a>'+(ME.role==='editor_in_chief'?'<a href="#team">Team</a><a href="#sections">Sections</a>':'')+(['editor_in_chief','publishing_admin'].includes(ME.role)?'<a href="#pages">Pages</a>':'')+'<a href="#" data-a="sgopen">How it works</a><a href="#" data-a="out">Sign out</a></p>';
 function viewLogin(){
  app.innerHTML='<div class="page"><h1>Staff sign in</h1><p class="meta">For Frontline Journal writers and editors. Accounts are by invitation only: use the email address you were invited with.</p><form id="lf" class="form"><label>Email<input id="em" type="email" required autocomplete="email"></label><label>Password (8+ characters)<input id="pw" type="password" required minlength="8" autocomplete="current-password"></label><div class="row"><button class="btn">Sign in</button><button class="btn alt" type="button" data-a="up">Create account</button></div></form></div>';
 }
@@ -313,7 +319,7 @@ const EMPTY={all:'No articles yet. Start with “New article”.',action:'Nothin
 function dashList(){const q=DQ.trim().toLowerCase(),L=ART.filter(a=>inF(a)&&(!q||a.title.toLowerCase().includes(q)));$('dl').innerHTML=L.length?L.map(card).join(''):'<p class="meta">'+(q?'No articles match your search.':EMPTY[DF])+'</p>'}
 function drawDash(){
  const n=ART.filter(a=>acts(a).length).length;
- app.innerHTML='<div class="page"><h1>Dashboard</h1>'+dnav()+(/\s/.test(ME.name)?'':'<p class="meta">Your name shows as “'+esc(ME.name)+'”. <a href="#profile">Set your display name</a></p>')+(n?'<p class="meta"><b>'+n+'</b> waiting for your action</p>':'')+'<input id="dq" type="search" placeholder="Search your articles" aria-label="Search articles" value="'+esc(DQ)+'"><div class="chips">'+FL.map(f=>'<button class="chip'+(DF===f[0]?' on':'')+'" data-a="flt" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div><div id="dl"></div></div>';
+ app.innerHTML='<div class="page"><h1>Dashboard</h1>'+dnav()+staffGuide()+(/\s/.test(ME.name)?'':'<p class="meta">Your name shows as “'+esc(ME.name)+'”. <a href="#profile">Set your display name</a></p>')+(n?'<p class="meta"><b>'+n+'</b> waiting for your action</p>':'')+'<input id="dq" type="search" placeholder="Search your articles" aria-label="Search articles" value="'+esc(DQ)+'"><div class="chips">'+FL.map(f=>'<button class="chip'+(DF===f[0]?' on':'')+'" data-a="flt" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div><div id="dl"></div></div>';
  dashList();
 }
 async function viewDash(){
@@ -389,7 +395,7 @@ async function route(){
   const post=POSTS.find(p=>p.slug===h),cat=CATS.find(c=>c.id===h),page=PAGES[h];
   if(post){
    document.title=post.title+' · Frontline Journal';
-   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+' · '+post.date+' · '+rt(post.body)+' min read</div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+body(post.body)+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
+   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+' · '+post.date+' · '+rt(post.body)+' min read</div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+body(post.body)+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
    document.body.classList.add('reading');rpu();loadComments(post);
   } else if(cat){
    const list=POSTS.filter(p=>p.cat===cat.id);
@@ -402,7 +408,7 @@ async function route(){
    const l=POSTS[0],others=POSTS.slice(1);
    const opp=others.filter(isOpen).sort((a,b)=>(a.dl||'9999')<(b.dl||'9999')?-1:1).slice(0,3);
    const latest=others.filter(p=>p.cat!=='opportunities'),shown=latest.slice(0,5),more=latest.slice(5);
-   app.innerHTML='<a class="lead" href="/a/'+l.slug+'"><span class="tag">'+esc(catName(l.cat))+'</span><h1>'+esc(l.title)+'</h1><p>'+esc(l.summary)+'</p><div class="meta">'+l.date+' · <span class="more">Read more ›</span></div></a>'+
+   app.innerHTML=welcomeCard()+'<a class="lead" href="/a/'+l.slug+'"><span class="tag">'+esc(catName(l.cat))+'</span><h1>'+esc(l.title)+'</h1><p>'+esc(l.summary)+'</p><div class="meta">'+l.date+' · <span class="more">Read more ›</span></div></a>'+
     '<div class="cols"><section><h2 class="sec">Latest</h2>'+shown.map(homeItem).join('')+(more.length?'<div id="mr" hidden>'+more.map(homeItem).join('')+'</div><div class="row" style="margin-top:1rem"><button type="button" class="btn alt" data-a="moreh">More stories</button></div>':'')+'</section>'+
     '<aside class="side"><h2>Opportunities</h2><p class="small">Checked by our verification desk before we publish.</p>'+(opp.length?opp.map(oppRow).join(''):'<p class="small">No open opportunities right now. Check back soon.</p>')+'<a class="back" href="#opportunities" style="margin:.5rem 0 0">All opportunities ›</a></aside></div>';
   }
@@ -424,7 +430,10 @@ app.addEventListener('click',async e=>{
  if(a==='prev'){const p=$('pv');p.hidden=!p.hidden;p.innerHTML=body($('ed').value);return}
  if(a==='pgo'){PG=id;return viewPages()}
  if(a==='flt'){DF=b.dataset.f;store.setItem('fj-dfilter',DF);return drawDash()}
- if(a==='moreh'){const m=$('mr');if(m)m.hidden=false;b.parentNode.remove();return}
+ if(a==='wel'){store.setItem('fj-welcome','1');document.querySelectorAll('.welcome').forEach(x=>x.remove());return}
+  if(a==='sg'){store.setItem(sgKey(),'1');document.querySelectorAll('.welcome').forEach(x=>x.remove());return}
+  if(a==='sgopen'){e.preventDefault();store.removeItem(sgKey());return go('dashboard')}
+  if(a==='moreh'){const m=$('mr');if(m)m.hidden=false;b.parentNode.remove();return}
   if(a==='bm'){const sl=b.dataset.s;let L=SV();const on=!L.includes(sl);L=on?[...L,sl]:L.filter(x=>x!==sl);store.setItem('fj-saved',JSON.stringify(L));document.querySelectorAll('[data-a=bm]').forEach(x=>{if(x.dataset.s===sl)x.textContent=on?'★ Saved':'☆ Save'});svCount();return say(on?'Saved for later.':'Removed from saved.')}
   if(a==='cpost')return postComment(b);
   if(a==='cdel'){if(!confirm('Delete this comment? This cannot be undone.'))return;b.disabled=true;const {data,error}=await sb.from('comments').delete().eq('id',id).select('id');if(error||!(data&&data.length)){b.disabled=false;return say('Could not delete this comment.')}CM=CM.filter(c=>c.id!==id);cmDraw();return say('Comment deleted.')}
@@ -461,6 +470,7 @@ function cdHtml(p){if(p.cat!=='opportunities'||!p.dl)return'';const d=Math.ceil(
 function rpu(){const bt=$('bt');if(bt)bt.hidden=!(document.body.classList.contains('reading')&&scrollY>innerHeight*2.5);const el=$('rp');if(!el)return;const h=document.documentElement.scrollHeight-innerHeight;el.style.width=(h>0?Math.min(100,scrollY/h*100):0)+'%'}
 addEventListener('scroll',rpu,{passive:true});addEventListener('resize',rpu);
 svCount();
+$('tour').onclick=()=>{store.removeItem('fj-welcome');go('')};
 $('bt').onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 let dip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e});
 if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('inst').hidden=true;
