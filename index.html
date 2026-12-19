@@ -210,6 +210,15 @@ async function postComment(b){
 const welcomeCard=()=>store.getItem('fj-welcome')==='1'?'':'<section class="welcome" aria-label="Quick guide"><h2>New here? A quick guide</h2><ul><li><b>Save</b> any article with ☆ Save, and find it later under “Saved” at the top.</li><li><b>Comment</b> with just your name and level. No account needed.</li><li><b>Opportunities</b> show how many days are left, and closed ones are marked.</li><li><b>Add to Home Screen</b> from the footer to open the site like an app.</li></ul><button type="button" class="btn" data-a="wel">Got it</button></section>';
 const sgKey=()=>'fj-staffguide-'+(ME?ME.id:'');
 const staffGuide=()=>store.getItem(sgKey())==='1'?'':'<section class="welcome" aria-label="How publishing works"><h2>How publishing works</h2><ol><li><b>Write.</b> Tap “New article”. Your text is kept on this phone while you type.</li><li><b>Submit.</b> Writers tap “Submit for review” when the article is ready.</li><li><b>Review.</b> Editors choose “Approve” or “Request changes” and leave a note. The Editor-in-Chief gives the final approval.</li><li><b>Publish.</b> Once an article is approved for publishing, tap “Publish”. “Unpublish” takes it down again.</li><li><b>Opportunities.</b> Add the official link and the deadline, and tap “Mark verified” after checking them.</li></ol><p class="meta">Cards marked “Your turn” are waiting for you.</p><button type="button" class="btn" data-a="sg">Got it</button></section>';
+
+const TRK=new Set();let COUNTS=null,CT=0,CUR=null,T0=0,WK=null;
+const pl=(n,w)=>nfmt(+n)+' '+w+(+n===1?'':'s');
+const nfmt=n=>n>=1000?(n/1000).toFixed(n>=10000?0:1).replace(/\.0$/,'')+'k':String(n);
+const track=(post,kind)=>{try{if(!post||!post.id||store.getItem('fj-notrack')==='1')return;const k=post.id+kind;if(TRK.has(k))return;TRK.add(k);REST('rpc/track_event',{method:'POST',keepalive:true,body:JSON.stringify({p_article:post.id,p_device:DEV(),p_kind:kind})}).catch(()=>{})}catch(e){}};
+async function loadCounts(force){if(COUNTS&&!force&&Date.now()-CT<300000)return COUNTS;const r=await REST('rpc/article_counts',{method:'POST',body:'{}'});if(!r.error&&Array.isArray(r.data)){COUNTS={};r.data.forEach(c=>{COUNTS[c.article_id]=c});CT=Date.now()}return COUNTS||{}}
+function showReads(post){loadCounts().then(c=>{const el=$('rc'),x=c&&c[post.id];if(el&&x&&el.dataset.s===post.slug&&Number(x.reads)>=5)el.textContent=' · '+nfmt(Number(x.reads))+' reads'}).catch(()=>{})}
+function readCheck(){if(!CUR||!document.body.classList.contains('reading'))return;const b=$('abody');if(!b)return;const r=b.getBoundingClientRect();if(r.height&&(innerHeight-r.top)/r.height>=.7&&Date.now()-T0>=15000)track(CUR,'read')}
+const statLine=a=>{const x=COUNTS&&COUNTS[a.id];if(!x||a.status!=='published')return'';return'<p class="meta">'+pl(x.views,'view')+' · '+pl(x.reads,'read')+(a.categories.slug==='opportunities'?' · '+pl(x.links,'link tap'):'')+'</p>'};
 const link=p=>location.origin+'/a/'+p.slug;
 const share=p=>'<div class="row share">'+(navigator.share?'<button type="button" class="btn" data-a="nshare" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share…</button>':'')+bmBtn(p)+'<a class="btn alt" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div>';
 const related=p=>{const L=POSTS.filter(x=>x.cat===p.cat&&x.slug!==p.slug).slice(0,3);return L.length?'<h2 class="sec" style="margin-top:2.5rem">More in '+esc(catName(p.cat))+'</h2>'+L.map(item).join(''):''};
@@ -273,7 +282,7 @@ async function load(){
 async function loadMe(){
  await sbReady;
  const {data:{session}}=await sb.auth.getSession();ME=null;
- if(session){const {data}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(data&&data.active)ME={id:data.id,role:data.role,name:data.full_name||data.email}}
+ if(session){const {data}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(data&&data.active){ME={id:data.id,role:data.role,name:data.full_name||data.email};store.setItem('fj-notrack','1')}}
 }
 const isEd=()=>ME&&['section_editor','editor_in_chief'].includes(ME.role);
 function acts(a){
@@ -308,7 +317,7 @@ const inF=a=>({all:1,action:acts(a).length>0,draft:a.status==='draft',wait:['sub
 const busy=b=>{const c=b.closest('.card');(c?c.querySelectorAll('button'):[b]).forEach(x=>{x.disabled=true});b.textContent='Working…'};
 function card(a){
  const A=acts(a),ed=isEd()&&a.categories.slug==='opportunities'&&a.status!=='published';
- return '<div class="card st-'+a.status+(A.length?' turn':'')+'"><span class="tag">'+esc(a.categories.name)+' · '+ST[a.status]+(a.verified?' · Verified':'')+(A.length?' · Your turn':'')+'</span><h3>'+esc(a.title)+'</h3>'+(a.editor_note&&a.status==='changes_requested'?'<p class="meta">Editor’s note: '+esc(a.editor_note)+'</p>':'')+
+ return '<div class="card st-'+a.status+(A.length?' turn':'')+'"><span class="tag">'+esc(a.categories.name)+' · '+ST[a.status]+(a.verified?' · Verified':'')+(A.length?' · Your turn':'')+'</span><h3>'+esc(a.title)+'</h3>'+statLine(a)+(a.editor_note&&a.status==='changes_requested'?'<p class="meta">Editor’s note: '+esc(a.editor_note)+'</p>':'')+
  '<div class="row">'+A.map(x=>'<button class="btn" data-a="'+x[1]+'" data-id="'+a.id+'" data-to="'+x[2]+'">'+x[0]+'</button>').join('')+
  ((a.author_id===ME.id&&['draft','changes_requested'].includes(a.status))||ME.role!=='writer'?'<button class="btn alt" data-a="edit" data-id="'+a.id+'">Edit</button>':'')+
  ((ME.role==='editor_in_chief'||(a.author_id===ME.id&&a.status==='draft'))?'<button class="btn alt del" data-a="del" data-id="'+a.id+'">Delete</button>':'')+
@@ -319,13 +328,15 @@ const EMPTY={all:'No articles yet. Start with “New article”.',action:'Nothin
 function dashList(){const q=DQ.trim().toLowerCase(),L=ART.filter(a=>inF(a)&&(!q||a.title.toLowerCase().includes(q)));$('dl').innerHTML=L.length?L.map(card).join(''):'<p class="meta">'+(q?'No articles match your search.':EMPTY[DF])+'</p>'}
 function drawDash(){
  const n=ART.filter(a=>acts(a).length).length;
- app.innerHTML='<div class="page"><h1>Dashboard</h1>'+dnav()+staffGuide()+(/\s/.test(ME.name)?'':'<p class="meta">Your name shows as “'+esc(ME.name)+'”. <a href="#profile">Set your display name</a></p>')+(n?'<p class="meta"><b>'+n+'</b> waiting for your action</p>':'')+'<input id="dq" type="search" placeholder="Search your articles" aria-label="Search articles" value="'+esc(DQ)+'"><div class="chips">'+FL.map(f=>'<button class="chip'+(DF===f[0]?' on':'')+'" data-a="flt" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div><div id="dl"></div></div>';
+ app.innerHTML='<div class="page"><h1>Dashboard</h1>'+dnav()+staffGuide()+(WK?'<p class="meta"><b>Last 7 days:</b> '+pl(WK.views,'view')+' · '+pl(WK.reads,'read')+' · '+pl(WK.links,'official-link tap')+'</p>':'')+(/\s/.test(ME.name)?'':'<p class="meta">Your name shows as “'+esc(ME.name)+'”. <a href="#profile">Set your display name</a></p>')+(n?'<p class="meta"><b>'+n+'</b> waiting for your action</p>':'')+'<input id="dq" type="search" placeholder="Search your articles" aria-label="Search articles" value="'+esc(DQ)+'"><div class="chips">'+FL.map(f=>'<button class="chip'+(DF===f[0]?' on':'')+'" data-a="flt" data-f="'+f[0]+'">'+f[1]+'</button>').join('')+'</div><div id="dl"></div></div>';
  dashList();
 }
 async function viewDash(){
  const {data,error}=await sb.from('articles').select('*,categories(slug,name)').order('updated_at',{ascending:false});
  if(error)return say(error.message);
  ART=(data||[]).filter(a=>ME.role!=='writer'||a.author_id===ME.id);
+ try{await loadCounts(true)}catch(e){}
+ try{const w=await sb.rpc('staff_week');WK=w&&w.data&&w.data[0]||null}catch(e){WK=null}
  const rank=a=>acts(a).length?0:1;ART.sort((x,y)=>rank(x)-rank(y));
  drawDash();
 }
@@ -381,7 +392,7 @@ function viewProfile(){
 function viewSearch(){app.innerHTML='<div class="page"><h1>Search</h1><input id="q" type="search" placeholder="Search articles" autocomplete="off" aria-label="Search articles"><div id="sr" aria-live="polite"></div></div>';$('q').focus()}
 const doSearch=q=>{q=q.trim().toLowerCase();$('sr').innerHTML=!q?'':(POSTS.filter(p=>(p.title+' '+p.summary+' '+p.body).toLowerCase().includes(q)).map(item).join('')||'<p class="meta">No articles match “'+esc(q)+'”.</p>')};
 async function route(){
- document.body.classList.remove('reading');{const t=document.getElementById('bt');if(t)t.hidden=true}
+ document.body.classList.remove('reading');CUR=null;{const t=document.getElementById('bt');if(t)t.hidden=true}
  const pm=location.pathname.match(/^\/a\/([a-z0-9-]+)\/?$/),h=location.hash.replace('#','')||(pm?pm[1]:'');
  nav.innerHTML='<a href="/" class="'+(!h?'on':'')+'">Home</a>'+CATS.map(c=>'<a href="#'+c.id+'" class="'+(h===c.id?'on':'')+'">'+esc(c.name)+'</a>').join('')+'<a href="#search" class="'+(h==='search'?'on':'')+'">Search</a>';
  document.title='Frontline Journal';
@@ -395,8 +406,8 @@ async function route(){
   const post=POSTS.find(p=>p.slug===h),cat=CATS.find(c=>c.id===h),page=PAGES[h];
   if(post){
    document.title=post.title+' · Frontline Journal';
-   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+' · '+post.date+' · '+rt(post.body)+' min read</div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+body(post.body)+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
-   document.body.classList.add('reading');rpu();loadComments(post);
+   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+' · '+post.date+' · '+rt(post.body)+' min read<span id="rc" data-s="'+post.slug+'"></span></div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+'<div id="abody">'+body(post.body)+'</div>'+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" data-trk="link" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
+   document.body.classList.add('reading');rpu();loadComments(post);CUR=post;T0=Date.now();track(post,'view');showReads(post);setTimeout(readCheck,15500);
   } else if(cat){
    const list=POSTS.filter(p=>p.cat===cat.id);
    app.innerHTML='<h2 class="sec">'+esc(cat.name)+'</h2>'+(cat.note?'<p class="meta">'+esc(cat.note)+'</p>':'')+(list.length?list.map(item).join(''):'<p>No articles here yet. The first ones are on their way.</p>');
@@ -467,8 +478,9 @@ document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest
 function cdHtml(p){if(p.cat!=='opportunities'||!p.dl)return'';const d=Math.ceil((new Date(p.dl+'T23:59:59')-new Date())/864e5);
  if(isNaN(d))return'';if(d<0)return'<div class="cd end">Closed</div>';if(d===0)return'<div class="cd soon">Closes today</div>';
  return'<div class="cd'+(d<=7?' soon':'')+'">'+(d<=7?'Closing soon · ':'')+d+(d===1?' day':' days')+' left</div>'}
-function rpu(){const bt=$('bt');if(bt)bt.hidden=!(document.body.classList.contains('reading')&&scrollY>innerHeight*2.5);const el=$('rp');if(!el)return;const h=document.documentElement.scrollHeight-innerHeight;el.style.width=(h>0?Math.min(100,scrollY/h*100):0)+'%'}
+function rpu(){readCheck();const bt=$('bt');if(bt)bt.hidden=!(document.body.classList.contains('reading')&&scrollY>innerHeight*2.5);const el=$('rp');if(!el)return;const h=document.documentElement.scrollHeight-innerHeight;el.style.width=(h>0?Math.min(100,scrollY/h*100):0)+'%'}
 addEventListener('scroll',rpu,{passive:true});addEventListener('resize',rpu);
+app.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-trk]');if(a&&CUR)track(CUR,a.dataset.trk)});
 svCount();
 $('tour').onclick=()=>{store.removeItem('fj-welcome');go('')};
 $('bt').onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
