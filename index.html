@@ -131,6 +131,8 @@ input[type=date]{max-width:100%;min-width:0;-webkit-appearance:none;appearance:n
 .rolebox{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--royal);border-radius:6px;padding:.9rem 1.1rem;margin:1rem 0}
 .rolebox h2{font:800 1.05rem var(--head);margin:0 0 .4rem}.rolebox ul{margin:.2rem 0 .2rem;padding-left:1.2rem}.rolebox li{margin:.35rem 0;line-height:1.4}
 .rd{margin:1rem 0}.rd summary{font:700 .95rem var(--head);cursor:pointer;padding:.6rem 0;color:var(--royal)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.chk{display:flex!important;flex-direction:row!important;gap:.5rem;align-items:center;font-weight:600}.chk input{width:auto!important;min-height:0!important}
 </style>
 </head>
 <body>
@@ -231,6 +233,31 @@ const ROLE_INFO={
  editor_in_chief:{job:'decides',can:['Give the “Final approval” before an article is published','Manage the Team: invite people, change roles, remove access','Delete any article, and step into any other role’s work when needed']},
  publishing_admin:{job:'runs the site',can:['Publish and unpublish approved articles','Manage the pages: About, Contact and Editorial Policy','Moderate comments by deleting bad ones']}};
 const roleBox=r=>{const i=ROLE_INFO[r];return i?'<section class="rolebox"><h2>'+esc(ROLES[r])+' · '+i.job+'</h2><ul>'+i.can.map(x=>'<li>'+x+'</li>').join('')+'</ul></section>':''};
+
+let NEWINV=null;
+const inviteLink=t=>location.origin+'/#join-'+t;
+const inviteMsg=x=>'You are invited to join the Frontline Journal team as '+ROLES[x.role]+'. Tap this link, type your name and choose a password:\n'+inviteLink(x.token);
+async function viewJoin(tok){
+ app.innerHTML='<div class="page"><h1>Join the team</h1><p class="meta">Checking your invite…</p></div>';
+ let inv=null;try{const r=await REST('rpc/invite_lookup',{method:'POST',body:JSON.stringify({p_token:tok})});inv=r.data&&r.data[0]||null}catch(e){}
+ if(!inv){app.innerHTML='<div class="page"><h1>Invite not valid</h1><p>This invite link is not valid any more. It may already be used or cancelled. Ask the Editor-in-Chief for a new one.</p><p><a class="btn alt" href="#login">Staff sign in</a></p></div>';return}
+ app.innerHTML='<div class="page"><h1>Join the team</h1><p>You are invited to join Frontline Journal as <b>'+esc(ROLES[inv.role])+'</b> · '+esc(ROLE_INFO[inv.role].job)+'.</p><form id="jf" class="form"><label>Your name<input name="n" required minlength="2" maxlength="60" autocomplete="name"></label><label>Choose a password (8+ characters)<input name="p" type="password" required minlength="8" autocomplete="new-password"></label><label class="chk"><input type="checkbox" id="spw"> Show password</label><p id="je" class="meta" role="alert"></p><div class="row"><button type="button" class="btn" data-a="join" data-t="'+esc(tok)+'" data-e="'+esc(inv.email)+'">Join the team</button></div><p class="meta">You are signing up as '+esc(inv.email)+'.</p></form>'+roleBox(inv.role)+'</div>';
+}
+async function doJoin(b){
+ const f=$('jf'),je=$('je');if(!f.reportValidity())return;
+ const name=f.elements.n.value.trim(),password=f.elements.p.value,email=b.dataset.e,token=b.dataset.t;
+ je.textContent='';const old=b.textContent;b.disabled=true;b.textContent='Joining…';
+ const fail=m=>{b.disabled=false;b.textContent=old;je.textContent=m};
+ try{
+  const c=await sbReady;
+  const {data,error}=await c.auth.signUp({email,password,options:{data:{full_name:name,invite_token:token}}});
+  if(error)return fail(/registered|exists/i.test(error.message)?'This email already has an account. Use Staff sign in.':/rate limit/i.test(error.message)?'Too many attempts. Please wait a minute and try again.':'Could not create your account. '+error.message);
+  let ok=data&&data.session;
+  if(!ok){const r=await c.auth.signInWithPassword({email,password});ok=!r.error&&r.data&&r.data.session}
+  if(!ok)return fail('Your account was created. Go to Staff sign in and sign in with your email and password.');
+  await loadMe();store.removeItem(sgKey());say('Welcome to the team ✓');go('dashboard');
+ }catch(x){fail('Something went wrong. Check your connection and try again.')}
+}
 const link=p=>location.origin+'/a/'+p.slug;
 const share=p=>'<div class="row share">'+(navigator.share?'<button type="button" class="btn" data-a="nshare" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share…</button>':'')+bmBtn(p)+'<a class="btn alt" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div>';
 const related=p=>{const L=POSTS.filter(x=>x.cat===p.cat&&x.slug!==p.slug).slice(0,3);return L.length?'<h2 class="sec" style="margin-top:2.5rem">More in '+esc(catName(p.cat))+'</h2>'+L.map(item).join(''):''};
@@ -314,7 +341,7 @@ function acts(a){
 const form=(inner)=>'<div class="page"><div class="dnav">'+inner+'</div>';
 const dnav=()=>'<p class="meta">Signed in as '+esc(ME.name)+' · '+ROLES[ME.role]+'</p><p class="dlinks"><a href="#dashboard">Dashboard</a><a href="#write" data-a="new">New article</a><a href="#profile">My profile</a>'+(ME.role==='editor_in_chief'?'<a href="#team">Team</a>':'')+(['editor_in_chief','section_editor'].includes(ME.role)?'<a href="#sections">Sections</a>':'')+(['editor_in_chief','publishing_admin'].includes(ME.role)?'<a href="#pages">Pages</a>':'')+'<a href="#" data-a="sgopen">How it works</a><a href="#" data-a="out">Sign out</a></p>';
 function viewLogin(){
- app.innerHTML='<div class="page"><h1>Staff sign in</h1><p class="meta">For Frontline Journal writers and editors. Accounts are by invitation only: use the email address you were invited with.</p><form id="lf" class="form"><label>Email<input id="em" type="email" required autocomplete="email"></label><label>Password (8+ characters)<input id="pw" type="password" required minlength="8" autocomplete="current-password"></label><div class="row"><button class="btn">Sign in</button><button class="btn alt" type="button" data-a="up">Create account</button></div></form></div>';
+ app.innerHTML='<div class="page"><h1>Staff sign in</h1><p class="meta">For Frontline Journal writers and editors. New to the team? Open the invite link the Editor-in-Chief sent you.</p><form id="lf" class="form"><label>Email<input id="em" type="email" required autocomplete="email"></label><label>Password (8+ characters)<input id="pw" type="password" required minlength="8" autocomplete="current-password"></label><div class="row"><button class="btn">Sign in</button></div></form></div>';
 }
 async function auth(mode){
  const email=$('em').value.trim().toLowerCase(),password=$('pw').value;
@@ -390,8 +417,8 @@ async function save(submit){
 async function viewTeam(){
  const [p,i]=await Promise.all([sb.from('profiles').select('*').order('created_at'),sb.from('staff_invites').select('*').order('created_at')]);
  const opts=s=>Object.entries(ROLES).map(([k,n])=>'<option value="'+k+'"'+(k===s?' selected':'')+'>'+n+' · '+ROLE_INFO[k].job+'</option>').join('');
- app.innerHTML='<div class="page"><h1>Team</h1>'+dnav().replace(/^<p class="meta">.*?<\/p>/,'')+'<details class="rd"><summary>What each role can do</summary>'+Object.keys(ROLES).map(roleBox).join('')+'</details><h2>Invite someone</h2><form id="iv" class="form"><label>Email<input name="e" type="email" required></label><label>Role<select name="r">'+opts('writer')+'</select></label><button class="btn" data-a="inv">Send invite</button></form><p class="meta">Invites are not emailed. Tell them to open the site, choose Staff sign in, then Create account with this exact email.</p>'+
- '<h2>Pending invites</h2>'+((i.data||[]).length?i.data.map(x=>'<div class="card">'+esc(x.email)+' · '+ROLES[x.role]+' <button class="btn alt" data-a="cx" data-id="'+esc(x.email)+'">Cancel</button></div>').join(''):'<p class="meta">None.</p>')+
+ app.innerHTML='<div class="page"><h1>Team</h1>'+dnav().replace(/^<p class="meta">.*?<\/p>/,'')+'<details class="rd"><summary>What each role can do</summary>'+Object.keys(ROLES).map(roleBox).join('')+'</details><h2>Invite someone</h2><form id="iv" class="form"><label>Email<input name="e" type="email" required></label><label>Role<select name="r">'+opts('writer')+'</select></label><button class="btn" data-a="inv">Create invite link</button></form><p class="meta">After you create it, share the link on WhatsApp. They tap it, type their name and a password, and they are in. No email needed.</p>'+
+ '<h2>Pending invites</h2>'+((i.data||[]).length?i.data.map(x=>'<div class="card'+(x.token===NEWINV?' turn':'')+'">'+(x.token===NEWINV?'<p class="meta"><b>Invite ready.</b> Share it now:</p>':'')+esc(x.email)+' · '+ROLES[x.role]+'<div class="row" style="margin-top:.6rem"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(inviteMsg(x))+'">Share on WhatsApp</a><button class="btn alt" data-a="copy" data-u="'+esc(inviteLink(x.token))+'">Copy link</button><button class="btn alt" data-a="cx" data-id="'+esc(x.email)+'">Cancel</button></div></div>').join(''):'<p class="meta">None.</p>')+
  '<h2>Members</h2>'+(p.data||[]).map(x=>'<div class="card">'+esc(x.full_name||'')+' <span class="meta">'+esc(x.email||'')+'</span><select data-role="'+x.id+'" aria-label="Role">'+opts(x.role)+'</select>'+(x.active?(x.id===ME.id?'':' <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="0">Remove access</button>'):' <span class="meta">Access removed</span> <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="1">Restore</button>')+'</div>').join('')+'</div>';
 }
 async function viewSections(){
@@ -412,6 +439,7 @@ async function route(){
  const pm=location.pathname.match(/^\/a\/([a-z0-9-]+)\/?$/),h=location.hash.replace('#','')||(pm?pm[1]:'');
  nav.innerHTML='<a href="/" class="'+(!h?'on':'')+'">Home</a>'+CATS.map(c=>'<a href="#'+c.id+'" class="'+(h===c.id?'on':'')+'">'+esc(c.name)+'</a>').join('')+'<a href="#search" class="'+(h==='search'?'on':'')+'">Search</a>';
  document.title='Frontline Journal';
+ if(h.startsWith('join-'))return viewJoin(h.slice(5));
  if(h==='login'){if(ME)return go('dashboard');viewLogin()}
  else if(h==='search')viewSearch()
  else if(h==='saved')viewSaved()
@@ -458,7 +486,8 @@ app.addEventListener('click',async e=>{
  if(a==='prev'){const p=$('pv');p.hidden=!p.hidden;p.innerHTML=body($('ed').value);return}
  if(a==='pgo'){PG=id;return viewPages()}
  if(a==='flt'){DF=b.dataset.f;store.setItem('fj-dfilter',DF);return drawDash()}
- if(a==='wel'){store.setItem('fj-welcome','1');document.querySelectorAll('.welcome').forEach(x=>x.remove());return}
+ if(a==='join'){e.preventDefault();return doJoin(b)}
+  if(a==='wel'){store.setItem('fj-welcome','1');document.querySelectorAll('.welcome').forEach(x=>x.remove());return}
   if(a==='sg'){store.setItem(sgKey(),'1');document.querySelectorAll('.welcome').forEach(x=>x.remove());return}
   if(a==='sgopen'){e.preventDefault();store.removeItem(sgKey());return go('dashboard')}
   if(a==='moreh'){const m=$('mr');if(m)m.hidden=false;b.parentNode.remove();return}
@@ -477,7 +506,7 @@ app.addEventListener('click',async e=>{
   if(!r.error&&!(r.data&&r.data.length))r={error:{message:'Could not delete this article. You may not have permission.'}};
   if(!r.error){await load();say('Article deleted.')}}
  else if(a==='ver'){busy(b);r=await sb.from('articles').update({verified:b.dataset.v==='1'}).eq('id',id)}
- else if(a==='inv'){e.preventDefault();const f=$('iv');if(!f.reportValidity())return;r=await sb.from('staff_invites').insert({email:f.elements.e.value.trim().toLowerCase(),role:f.elements.r.value});if(!r.error)say('Invite added.')}
+ else if(a==='inv'){e.preventDefault();const f=$('iv');if(!f.reportValidity())return;r=await sb.from('staff_invites').insert({email:f.elements.e.value.trim().toLowerCase(),role:f.elements.r.value}).select('token');if(!r.error){NEWINV=r.data&&r.data[0]&&r.data[0].token;say('Invite link ready. Share it below.')}}
  else if(a==='cx')r=await sb.from('staff_invites').delete().eq('email',id);
  else if(a==='pgs'){const f=$('pf');r=await sb.from('pages').update({title:f.elements.t.value.trim(),body:$('ed').value,updated_at:new Date().toISOString()}).eq('slug',PG);if(!r.error){await load();say('Page saved.')}}
  else if(a==='rm')r=await sb.rpc('set_member_active',{member:id,make_active:b.dataset.v==='1'});
@@ -488,7 +517,7 @@ app.addEventListener('click',async e=>{
  else return;
  if(r.error)say(r.error.message);route();
 });
-app.addEventListener('change',async e=>{if(e.target.name==='c'&&e.target.closest('#wf')){oppSync();dq();return}const s=e.target.closest('[data-role]');if(!s)return;const r=await sb.from('profiles').update({role:s.value}).eq('id',s.dataset.role);say(r.error?r.error.message:'Role updated.');if(r.error)route()});
+app.addEventListener('change',async e=>{if(e.target.id==='spw'){$('jf').elements.p.type=e.target.checked?'text':'password';return}if(e.target.name==='c'&&e.target.closest('#wf')){oppSync();dq();return}const s=e.target.closest('[data-role]');if(!s)return;const r=await sb.from('profiles').update({role:s.value}).eq('id',s.dataset.role);say(r.error?r.error.message:'Role updated.');if(r.error)route()});
 app.addEventListener('input',e=>{if(e.target.closest&&e.target.closest('#wf')){if(e.target.name==='i')cvSync();dq()}if(e.target.id==='q')doSearch(e.target.value);if(e.target.id==='dq'){DQ=e.target.value;dashList()}});
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href^="/"]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey||a.target)return;const u=new URL(a.href);if(u.origin!==location.origin||!(u.pathname==='/'||u.pathname.startsWith('/a/')))return;e.preventDefault();history.pushState(null,'',u.pathname);route()});
 
