@@ -133,6 +133,8 @@ input[type=date]{max-width:100%;min-width:0;-webkit-appearance:none;appearance:n
 .rd{margin:1rem 0}.rd summary{font:700 .95rem var(--head);cursor:pointer;padding:.6rem 0;color:var(--royal)}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .chk{display:flex!important;flex-direction:row!important;gap:.5rem;align-items:center;font-weight:600}.chk input{width:auto!important;min-height:0!important}
+.pg{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:.3rem 0 .8rem}.pg>div{height:100%;background:var(--royal);border-radius:6px}
+.vt{width:1.1em;height:1.1em;vertical-align:-.2em;margin-left:.15rem;flex:none}
 </style>
 </head>
 <body>
@@ -258,6 +260,16 @@ async function doJoin(b){
   await loadMe();store.removeItem(sgKey());say('Welcome to the team ✓');go('dashboard');
  }catch(x){fail('Something went wrong. Check your connection and try again.')}
 }
+
+const VTICK=' <svg class="vt" viewBox="0 0 24 24" role="img" aria-label="Verified writer"><title>Verified writer</title><rect x="3" y="3" width="18" height="18" rx="5" fill="#1d9bf0"/><rect x="3" y="3" width="18" height="18" rx="5" fill="#1d9bf0" transform="rotate(45 12 12)"/><path d="M7.6 12.4l3 3 5.8-6.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+let WP=null,WR={min_articles:30,min_reads:5000};
+const num=n=>(+n).toLocaleString('en'),plc=(n,w)=>num(n)+' '+w+(+n===1?'':'s');
+async function loadWP(){try{const [a,b]=await Promise.all([sb.rpc('writer_progress'),REST('rpc/verification_rules',{method:'POST',body:'{}'})]);WP={};(a.data||[]).forEach(x=>{WP[x.user_id]=x});if(b.data&&b.data[0])WR=b.data[0]}catch(e){WP=null}}
+const pbar=(n,max)=>'<div class="pg" role="img" aria-label="'+n+' of '+max+'"><div style="width:'+Math.min(100,Math.round(n/max*100))+'%"></div></div>';
+function progressCard(uid){const w=WP&&WP[uid];return w&&w.verified?'<p class="meta">'+VTICK+' Your account is verified.</p>':''}
+const badgeReady=x=>{const w=WP&&WP[x.id];return !!w&&!w.verified&&+w.published>=WR.min_articles&&+w.reads>=WR.min_reads};
+function memberBadge(x){const w=WP&&WP[x.id];if(!w)return'';const pub=+w.published,rd=+w.reads,ok=badgeReady(x);
+ return'<p class="meta">'+(w.verified?VTICK+' <b>Verified</b>':plc(pub,'published article')+' of '+num(WR.min_articles)+' · '+plc(rd,'read')+' of '+num(WR.min_reads)+(ok?' · <b>Ready for the badge</b>':''))+'</p><div class="row"><button class="btn'+(w.verified||!ok?' alt':'')+'" data-a="vw" data-id="'+x.id+'" data-v="'+(w.verified?'0':'1')+'">'+(w.verified?'Remove verified badge':'Award verified badge')+'</button></div>'}
 const link=p=>location.origin+'/a/'+p.slug;
 const share=p=>'<div class="row share">'+(navigator.share?'<button type="button" class="btn" data-a="nshare" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share…</button>':'')+bmBtn(p)+'<a class="btn alt" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div>';
 const related=p=>{const L=POSTS.filter(x=>x.cat===p.cat&&x.slug!==p.slug).slice(0,3);return L.length?'<h2 class="sec" style="margin-top:2.5rem">More in '+esc(catName(p.cat))+'</h2>'+L.map(item).join(''):''};
@@ -299,18 +311,18 @@ let tt;const say=t=>{const e=$('toast');e.textContent=t;e.hidden=!t;clearTimeout
 const go=h=>{if(location.pathname!=='/'){history.pushState(null,'','/'+(h?'#'+h:''));return route()}if(location.hash.slice(1)===h)route();else location.hash=h};
 function applyData(c,a,p){
  CATS=(c||[]).map(x=>({id:x.slug,name:x.name,note:x.note,uuid:x.id}));
- POSTS=(a||[]).map(x=>({id:x.id,slug:x.slug,cat:x.categories.slug,ver:x.verified,src:x.source_url,img:safeUrl(x.cover_image),dl:x.deadline,date:fmt(x.published_at),by:x.byline||'Frontline Journal',title:x.title,summary:x.summary,body:x.body}));
+ POSTS=(a||[]).map(x=>({id:x.id,slug:x.slug,cat:x.categories.slug,ver:x.verified,src:x.source_url,img:safeUrl(x.cover_image),dl:x.deadline,date:fmt(x.published_at),by:x.byline||'Frontline Journal',bv:!!x.byline_verified,title:x.title,summary:x.summary,body:x.body}));
  PAGES={};(p||[]).forEach(x=>PAGES[x.slug]={title:x.title,html:x.body});
 }
 async function load(){
  let c,a,p;
  try{
-  [c,a,p]=await Promise.all([REST('categories?select=*&order=sort_order'),REST('articles?select=id,slug,title,summary,body,byline,verified,source_url,deadline,published_at,cover_image,categories(slug)&status=eq.published&order=published_at.desc'),REST('pages?select=*')]);
+  [c,a,p]=await Promise.all([REST('categories?select=*&order=sort_order'),REST('articles?select=id,slug,title,summary,body,byline,byline_verified,verified,source_url,deadline,published_at,cover_image,categories(slug)&status=eq.published&order=published_at.desc'),REST('pages?select=*')]);
   if(c.error||a.error||p.error)throw 0;
  }catch(e){
   await sbReady;
   [c,a,p]=await Promise.all([sb.from('categories').select('*').order('sort_order'),
-   sb.from('articles').select('id,slug,title,summary,body,byline,verified,source_url,deadline,published_at,cover_image,categories(slug)').eq('status','published').order('published_at',{ascending:false}),
+   sb.from('articles').select('id,slug,title,summary,body,byline,byline_verified,verified,source_url,deadline,published_at,cover_image,categories(slug)').eq('status','published').order('published_at',{ascending:false}),
    sb.from('pages').select('*')]);
  }
  const sig=JSON.stringify([c.data||[],a.data||[],p.data||[]]),changed=sig!==LASTSIG;LASTSIG=sig;
@@ -415,11 +427,11 @@ async function save(submit){
  EDIT=null;say(submit?'Submitted for review ✓':'Saved ✓');go('dashboard');
 }
 async function viewTeam(){
- const [p,i]=await Promise.all([sb.from('profiles').select('*').order('created_at'),sb.from('staff_invites').select('*').order('created_at')]);
+ const [p,i]=await Promise.all([sb.from('profiles').select('*').order('created_at'),sb.from('staff_invites').select('*').order('created_at',{ascending:false}),loadWP()]);
  const opts=s=>Object.entries(ROLES).map(([k,n])=>'<option value="'+k+'"'+(k===s?' selected':'')+'>'+n+' · '+ROLE_INFO[k].job+'</option>').join('');
  app.innerHTML='<div class="page"><h1>Team</h1>'+dnav().replace(/^<p class="meta">.*?<\/p>/,'')+'<details class="rd"><summary>What each role can do</summary>'+Object.keys(ROLES).map(roleBox).join('')+'</details><h2>Invite someone</h2><form id="iv" class="form"><label>Email<input name="e" type="email" required></label><label>Role<select name="r">'+opts('writer')+'</select></label><button class="btn" data-a="inv">Create invite link</button></form><p class="meta">After you create it, share the link on WhatsApp. They tap it, type their name and a password, and they are in. No email needed.</p>'+
  '<h2>Pending invites</h2>'+((i.data||[]).length?i.data.map(x=>'<div class="card'+(x.token===NEWINV?' turn':'')+'">'+(x.token===NEWINV?'<p class="meta"><b>Invite ready.</b> Share it now:</p>':'')+esc(x.email)+' · '+ROLES[x.role]+'<div class="row" style="margin-top:.6rem"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(inviteMsg(x))+'">Share on WhatsApp</a><button class="btn alt" data-a="copy" data-u="'+esc(inviteLink(x.token))+'">Copy link</button><button class="btn alt" data-a="cx" data-id="'+esc(x.email)+'">Cancel</button></div></div>').join(''):'<p class="meta">None.</p>')+
- '<h2>Members</h2>'+(p.data||[]).map(x=>'<div class="card">'+esc(x.full_name||'')+' <span class="meta">'+esc(x.email||'')+'</span><select data-role="'+x.id+'" aria-label="Role">'+opts(x.role)+'</select>'+(x.active?(x.id===ME.id?'':' <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="0">Remove access</button>'):' <span class="meta">Access removed</span> <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="1">Restore</button>')+'</div>').join('')+'</div>';
+ '<h2>Members</h2>'+((p.data||[]).filter(badgeReady).length?'<p class="meta"><b>'+(p.data||[]).filter(badgeReady).length+'</b> ready for the verified badge</p>':'')+(p.data||[]).map(x=>'<div class="card'+(badgeReady(x)?' turn':'')+'">'+esc(x.full_name||'')+' <span class="meta">'+esc(x.email||'')+'</span><select data-role="'+x.id+'" aria-label="Role">'+opts(x.role)+'</select>'+(x.active?(x.id===ME.id?'':' <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="0">Remove access</button>'):' <span class="meta">Access removed</span> <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="1">Restore</button>')+memberBadge(x)+'</div>').join('')+'</div>';
 }
 async function viewSections(){
  const {data}=await sb.from('categories').select('*').order('sort_order');
@@ -429,8 +441,9 @@ async function viewPages(){
  const {data}=await sb.from('pages').select('*').order('slug'),cur=(data||[]).find(x=>x.slug===PG)||data[0];PG=cur.slug;
  app.innerHTML='<div class="page"><h1>Pages</h1>'+dnav().replace(/^<p class="meta">.*?<\/p>/,'')+'<div class="row">'+data.map(x=>'<button class="btn'+(x.slug===PG?'':' alt')+'" data-a="pgo" data-id="'+x.slug+'">'+esc(x.title)+'</button>').join('')+'</div><form id="pf" class="form"><label>Title<input name="t" value="'+esc(cur.title)+'"></label>'+editorHtml(cur.body)+'<div class="row"><button type="button" class="btn" data-a="pgs">Save page</button></div></form></div>';
 }
-function viewProfile(){
- app.innerHTML='<div class="page"><h1>My profile</h1>'+dnav().replace(/^<p class="meta">.*?<\/p>/,'')+'<h2>What you can do</h2>'+roleBox(ME.role)+'<form id="pr" class="form"><label>Display name (shown in your bylines)<input name="n" required maxlength="80" value="'+esc(ME.name)+'"></label><button class="btn" data-a="pro">Save</button></form></div>';
+async function viewProfile(){
+ await loadWP();
+ app.innerHTML='<div class="page"><h1>My profile</h1>'+dnav().replace(/^<p class="meta">.*?<\/p>/,'')+'<h2>What you can do</h2>'+roleBox(ME.role)+progressCard(ME.id)+'<form id="pr" class="form"><label>Display name (shown in your bylines)<input name="n" required maxlength="80" value="'+esc(ME.name)+'"></label><button class="btn" data-a="pro">Save</button></form></div>';
 }
 function viewSearch(){app.innerHTML='<div class="page"><h1>Search</h1><input id="q" type="search" placeholder="Search articles" autocomplete="off" aria-label="Search articles"><div id="sr" aria-live="polite"></div></div>';$('q').focus()}
 const doSearch=q=>{q=q.trim().toLowerCase();$('sr').innerHTML=!q?'':(POSTS.filter(p=>(p.title+' '+p.summary+' '+p.body).toLowerCase().includes(q)).map(item).join('')||'<p class="meta">No articles match “'+esc(q)+'”.</p>')};
@@ -445,12 +458,12 @@ async function route(){
  else if(h==='saved')viewSaved()
  else if(['dashboard','write','team','sections','pages','profile'].includes(h)){
   if(!ME){await loadMe();if(!ME)return go('login')}
-  if(h==='dashboard')await viewDash();else if(h==='write')viewWrite();else if(h==='profile')viewProfile();else if(h==='pages'){if(!['editor_in_chief','publishing_admin'].includes(ME.role))return go('dashboard');await viewPages()}else if(h==='team'){if(ME.role!=='editor_in_chief')return go('dashboard');await viewTeam()}else{if(!['editor_in_chief','section_editor'].includes(ME.role))return go('dashboard');await viewSections()}
+  if(h==='dashboard')await viewDash();else if(h==='write')viewWrite();else if(h==='profile')await viewProfile();else if(h==='pages'){if(!['editor_in_chief','publishing_admin'].includes(ME.role))return go('dashboard');await viewPages()}else if(h==='team'){if(ME.role!=='editor_in_chief')return go('dashboard');await viewTeam()}else{if(!['editor_in_chief','section_editor'].includes(ME.role))return go('dashboard');await viewSections()}
  } else {
   const post=POSTS.find(p=>p.slug===h),cat=CATS.find(c=>c.id===h),page=PAGES[h];
   if(post){
    document.title=post.title+' · Frontline Journal';
-   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+' · '+post.date+' · '+rt(post.body)+' min read<span id="rc" data-s="'+post.slug+'"></span></div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+'<div id="abody">'+body(post.body)+'</div>'+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" data-trk="link" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
+   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+(post.bv?VTICK:'')+' · '+post.date+' · '+rt(post.body)+' min read<span id="rc" data-s="'+post.slug+'"></span></div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+'<div id="abody">'+body(post.body)+'</div>'+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" data-trk="link" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
    document.body.classList.add('reading');rpu();loadComments(post);CUR=post;T0=Date.now();READ_DONE=false;showStats(post);track(post,'view').then(()=>showStats(post,true));setTimeout(readCheck,15500);
   } else if(cat){
    const list=POSTS.filter(p=>p.cat===cat.id);
@@ -505,7 +518,8 @@ app.addEventListener('click',async e=>{
   busy(b);r=await sb.from('articles').delete().eq('id',id).select('id');
   if(!r.error&&!(r.data&&r.data.length))r={error:{message:'Could not delete this article. You may not have permission.'}};
   if(!r.error){await load();say('Article deleted.')}}
- else if(a==='ver'){busy(b);r=await sb.from('articles').update({verified:b.dataset.v==='1'}).eq('id',id)}
+ else if(a==='vw'){const on=b.dataset.v==='1';if(!confirm(on?'Award the verified writer badge to this person? It will show next to their name on all their articles.':'Remove the verified writer badge from this person?'))return;busy(b);r=await sb.rpc('set_writer_verified',{p_user:id,p_value:on});if(!r.error){WP=null;say(on?'Badge awarded ✓':'Badge removed.')}}
+  else if(a==='ver'){busy(b);r=await sb.from('articles').update({verified:b.dataset.v==='1'}).eq('id',id)}
  else if(a==='inv'){e.preventDefault();const f=$('iv');if(!f.reportValidity())return;r=await sb.from('staff_invites').insert({email:f.elements.e.value.trim().toLowerCase(),role:f.elements.r.value}).select('token');if(!r.error){NEWINV=r.data&&r.data[0]&&r.data[0].token;say('Invite link ready. Share it below.')}}
  else if(a==='cx')r=await sb.from('staff_invites').delete().eq('email',id);
  else if(a==='pgs'){const f=$('pf');r=await sb.from('pages').update({title:f.elements.t.value.trim(),body:$('ed').value,updated_at:new Date().toISOString()}).eq('slug',PG);if(!r.error){await load();say('Page saved.')}}
