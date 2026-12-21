@@ -135,6 +135,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .chk{display:flex!important;flex-direction:row!important;gap:.5rem;align-items:center;font-weight:600}.chk input{width:auto!important;min-height:0!important}
 .pg{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:.3rem 0 .8rem}.pg>div{height:100%;background:var(--royal);border-radius:6px}
 .vt{width:1.1em;height:1.1em;vertical-align:-.2em;margin-left:.15rem;flex:none}
+.bld{opacity:.55;font-size:.8em;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -149,7 +150,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 <div id="toast" role="status" hidden></div>
 <footer><div class="wrap">
   <a href="#about">About</a><a href="#editorial-policy">Editorial Policy</a><a href="#contact">Contact</a><a href="#login">Staff</a><button type="button" id="inst" class="ftlink">Add to Home Screen</button><button type="button" id="tour" class="ftlink">Quick guide</button>
-  <p>© 2026 Frontline Journal. Informed, credible, modern.</p>
+  <p>© 2026 Frontline Journal. Informed, credible, modern. <span class="bld">Build 21 Dec · badge</span></p>
 </div></footer>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" onload="window.__initSb&&__initSb()"></script>
 <script>
@@ -431,7 +432,7 @@ async function viewTeam(){
  const opts=s=>Object.entries(ROLES).map(([k,n])=>'<option value="'+k+'"'+(k===s?' selected':'')+'>'+n+' · '+ROLE_INFO[k].job+'</option>').join('');
  app.innerHTML='<div class="page"><h1>Team</h1>'+dnav().replace(/^<p class="meta">.*?<\/p>/,'')+'<details class="rd"><summary>What each role can do</summary>'+Object.keys(ROLES).map(roleBox).join('')+'</details><h2>Invite someone</h2><form id="iv" class="form"><label>Email<input name="e" type="email" required></label><label>Role<select name="r">'+opts('writer')+'</select></label><button class="btn" data-a="inv">Create invite link</button></form><p class="meta">After you create it, share the link on WhatsApp. They tap it, type their name and a password, and they are in. No email needed.</p>'+
  '<h2>Pending invites</h2>'+((i.data||[]).length?i.data.map(x=>'<div class="card'+(x.token===NEWINV?' turn':'')+'">'+(x.token===NEWINV?'<p class="meta"><b>Invite ready.</b> Share it now:</p>':'')+esc(x.email)+' · '+ROLES[x.role]+'<div class="row" style="margin-top:.6rem"><a class="btn" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(inviteMsg(x))+'">Share on WhatsApp</a><button class="btn alt" data-a="copy" data-u="'+esc(inviteLink(x.token))+'">Copy link</button><button class="btn alt" data-a="cx" data-id="'+esc(x.email)+'">Cancel</button></div></div>').join(''):'<p class="meta">None.</p>')+
- '<h2>Members</h2>'+((p.data||[]).filter(badgeReady).length?'<p class="meta"><b>'+(p.data||[]).filter(badgeReady).length+'</b> ready for the verified badge</p>':'')+(p.data||[]).map(x=>'<div class="card'+(badgeReady(x)?' turn':'')+'">'+esc(x.full_name||'')+' <span class="meta">'+esc(x.email||'')+'</span><select data-role="'+x.id+'" aria-label="Role">'+opts(x.role)+'</select>'+(x.active?(x.id===ME.id?'':' <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="0">Remove access</button>'):' <span class="meta">Access removed</span> <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="1">Restore</button>')+memberBadge(x)+'</div>').join('')+'</div>';
+ '<h2>Members</h2>'+((!WP||!Object.keys(WP).length)?'<p class="meta">Badge progress could not load. Refresh the page, or sign out and back in.</p>':'')+((p.data||[]).filter(badgeReady).length?'<p class="meta"><b>'+(p.data||[]).filter(badgeReady).length+'</b> ready for the verified badge</p>':'')+(p.data||[]).map(x=>'<div class="card'+(badgeReady(x)?' turn':'')+'">'+esc(x.full_name||'')+' <span class="meta">'+esc(x.email||'')+'</span><select data-role="'+x.id+'" aria-label="Role">'+opts(x.role)+'</select>'+(x.active?(x.id===ME.id?'':' <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="0">Remove access</button>'):' <span class="meta">Access removed</span> <button class="btn alt" data-a="rm" data-id="'+x.id+'" data-v="1">Restore</button>')+memberBadge(x)+'</div>').join('')+'</div>';
 }
 async function viewSections(){
  const {data}=await sb.from('categories').select('*').order('sort_order');
