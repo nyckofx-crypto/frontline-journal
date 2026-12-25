@@ -142,6 +142,10 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .lnk.rl{color:var(--royal);margin-left:0;padding-left:0}
 .rpbox textarea{display:block;width:100%;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);margin:.4rem 0}
 .rerr{color:#c0392b;font-weight:600}
+#intro{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--bg);color:var(--ink);border-top:3px solid var(--royal);border-radius:14px 14px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.28);padding:1.1rem 1.2rem calc(1rem + env(safe-area-inset-bottom,0px));z-index:45}
+#intro h2{font:800 1.15rem var(--head);margin:0 0 .3rem}#intro label{display:block;font:600 .9rem var(--head);margin:.6rem 0 0}
+#intro input,#intro select{display:block;width:100%;margin-top:.3rem;font:inherit;padding:.7rem;min-height:44px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink)}
+#intro .row{margin-top:.8rem}.cas{display:flex;flex-wrap:wrap;gap:.2rem .6rem;align-items:center;font:600 .95rem var(--head);margin:.2rem 0 .8rem}.cas .lnk{margin:0;min-height:0;padding:0}
 </style>
 </head>
 <body>
@@ -155,8 +159,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 <button type="button" id="bt" aria-label="Back to top" hidden>↑</button>
 <div id="toast" role="status" hidden></div>
 <footer><div class="wrap">
-  <a href="#about">About</a><a href="#editorial-policy">Editorial Policy</a><a href="#contact">Contact</a><a href="#login">Staff</a><button type="button" id="inst" class="ftlink">Add to Home Screen</button><button type="button" id="tour" class="ftlink">Quick guide</button>
-  <p>© 2026 Frontline Journal. Informed, credible, modern. <span class="bld">Build 24 Dec · gold</span></p>
+  <a href="#about">About</a><a href="#editorial-policy">Editorial Policy</a><a href="#contact">Contact</a><a href="#login">Staff</a><button type="button" id="inst" class="ftlink">Add to Home Screen</button><button type="button" id="tour" class="ftlink">Quick guide</button><button type="button" id="mine" class="ftlink">My details</button>
+  <p>© 2026 Frontline Journal. Informed, credible, modern. <span class="bld">Build 25 Dec · intro</span></p>
 </div></footer>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" onload="window.__initSb&&__initSb()"></script>
 <script>
@@ -201,7 +205,7 @@ const cmThreads=()=>CM.filter(c=>!c.parent_id).map(t=>cmItem(t,false)+CM.filter(
 function cmDraw(){const el=$('cm');if(!el)return;const r=RD();const old=$('cf')?{n:$('cf').elements.n.value,l:$('cf').elements.l.value,b:$('cf').elements.b.value}:null;
  el.innerHTML='<h2 class="sec" style="margin-top:2.5rem">Comments ('+CM.length+')</h2>'+
  (CM.length?cmThreads():'<p class="meta">No comments yet. Be the first to share your thoughts.</p>')+
- '<form id="cf" class="form" style="margin-top:1.2rem"><label>Your name<input name="n" required minlength="2" maxlength="40" autocomplete="name" value="'+esc(r.n||'')+'"></label><label>Your level<select name="l" required><option value="">Select your level</option>'+LVLS.map(l=>'<option'+(r.l===l?' selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Comment<textarea name="b" required minlength="2" maxlength="1000" rows="3"></textarea></label><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><p id="ce" class="meta" role="alert"></p><div class="row"><button type="button" class="btn" data-a="cpost">Post comment</button></div><p class="meta">Be respectful. Links are not allowed.</p></form>';if(old){const f=$('cf');f.elements.n.value=old.n;f.elements.l.value=old.l;f.elements.b.value=old.b}}
+ '<form id="cf" class="form" style="margin-top:1.2rem">'+(r.n&&r.l?'<input type="hidden" name="n" value="'+esc(r.n)+'"><input type="hidden" name="l" value="'+esc(r.l)+'"><p class="cas">Commenting as <b>'+esc(r.n)+'</b> · '+esc(r.l)+' <button type="button" class="lnk rl" data-a="chg">Change</button></p>':'<label>Your name<input name="n" required minlength="2" maxlength="40" autocomplete="name"></label><label>Your level<select name="l" required><option value="">Select your level</option>'+LVLS.map(l=>'<option>'+l+'</option>').join('')+'</select></label>')+'<label>Comment<textarea name="b" required minlength="2" maxlength="1000" rows="3"></textarea></label><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><p id="ce" class="meta" role="alert"></p><div class="row"><button type="button" class="btn" data-a="cpost">Post comment</button></div><p class="meta">Be respectful. Links are not allowed.</p></form>';if(old){const f=$('cf');if(f.elements.n.type!=='hidden'){f.elements.n.value=old.n;f.elements.l.value=old.l}f.elements.b.value=old.b}}
 async function loadComments(post){
  const r=await REST('comments?select=id,author_name,author_level,body,created_at,parent_id,is_staff,staff_role,staff_badge,reply_to&article_id=eq.'+encodeURIComponent(post.id)+'&order=created_at.asc&limit=200');
  const el=$('cm');if(!el||el.dataset.s!==post.slug)return;
@@ -213,18 +217,19 @@ async function postComment(b){
  if(f.elements.website.value)return;
  ce.textContent='';if(!f.reportValidity())return;
  const n=f.elements.n.value.trim(),l=f.elements.l.value,t=f.elements.b.value.trim();
+ if(n.length<2||!l){ce.textContent='Please add your name and level first.';introSheet();return}
  if(/(https?:|www\.)/i.test(n+' '+t)){ce.textContent='Links are not allowed in comments.';return}
  const old=b.textContent;b.disabled=true;b.textContent='Posting…';
  let r;try{r=await REST('comments',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({article_id:post.id,author_name:n,author_level:l,body:t,device_id:DEV()})})}catch(x){r={error:{message:''}}}
  b.disabled=false;b.textContent=old;
  if(r.error){const m=r.error.message||'';ce.textContent=/Links|wait a moment|limit|busy/i.test(m)?m:'Could not post your comment. Please check your connection and try again.';return}
- store.setItem('fj-reader',JSON.stringify({n,l}));
+ store.setItem('fj-reader',JSON.stringify({n,l}));store.setItem('fj-intro','1');
  f.elements.b.value='';
  await loadComments(post);say('Comment posted ✓');
 }
 
 
-const welcomeCard=()=>store.getItem('fj-welcome')==='1'?'':'<section class="welcome" aria-label="Quick guide"><h2>New here? A quick guide</h2><ul><li><b>Save</b> any article with ☆ Save, and find it later under “Saved” at the top.</li><li><b>Comment</b> with just your name and level. No account needed.</li><li><b>Opportunities</b> show how many days are left, and closed ones are marked.</li><li><b>Add to Home Screen</b> from the footer to open the site like an app.</li></ul><button type="button" class="btn" data-a="wel">Got it</button></section>';
+const welcomeCard=()=>store.getItem('fj-welcome')==='1'?'':'<section class="welcome" aria-label="Quick guide"><h2>New here? A quick guide</h2><ul><li><b>Save</b> any article with ☆ Save, and find it later under “Saved” at the top.</li><li><b>Comment</b> as yourself. Your name and level are saved on this phone, so you only write the comment.</li><li><b>Opportunities</b> show how many days are left, and closed ones are marked.</li><li><b>Add to Home Screen</b> from the footer to open the site like an app.</li></ul><button type="button" class="btn" data-a="wel">Got it</button></section>';
 const sgKey=()=>'fj-staffguide-'+(ME?ME.id:'');
 const staffGuide=()=>store.getItem(sgKey())==='1'?'':'<section class="welcome" aria-label="How publishing works"><h2>How publishing works</h2><p class="meta"><b>Your role: '+esc(ROLES[ME.role])+'</b> · '+ROLE_INFO[ME.role].job+'. See “My profile” for what you can do.</p><ol><li><b>Writer writes.</b> Tap “New article”. Your text is kept on this phone while you type. Tap “Submit for review” when it is ready.</li><li><b>Section Editor checks.</b> Choose “Approve as editor” or “Request changes” with a note. For opportunities, tap “Mark verified” after checking the link and deadline.</li><li><b>Editor-in-Chief decides.</b> Gives the “Final approval”.</li><li><b>Publishing Administrator publishes.</b> Taps “Publish”. “Unpublish” takes an article down again.</li></ol><p class="meta">Cards marked “Your turn” are waiting for you.</p><button type="button" class="btn" data-a="sg">Got it</button></section>';
 
@@ -281,6 +286,22 @@ function progressCard(uid){const w=WP&&WP[uid];if(!w)return'';if(w.official)retu
 const badgeReady=x=>{const w=WP&&WP[x.id];return !!w&&!w.verified&&+w.published>=WR.min_articles&&+w.reads>=WR.min_reads};
 function memberBadge(x){const w=WP&&WP[x.id];if(!w)return'';const pub=+w.published,rd=+w.reads,ok=badgeReady(x);
  return'<p class="meta">'+(w.official?vtick('gold')+' <b>Official account</b>':w.verified?VTICK+' <b>Verified</b>':plc(pub,'published article')+' of '+num(WR.min_articles)+' · '+plc(rd,'read')+' of '+num(WR.min_reads)+(ok?' · <b>Ready for the badge</b>':''))+'</p><div class="row"><button class="btn'+(w.verified||!ok?' alt':'')+'" data-a="vw" data-id="'+x.id+'" data-v="'+(w.verified?'0':'1')+'">'+(w.verified?'Remove verified badge':'Award verified badge')+'</button> <button class="btn alt" data-a="gd" data-id="'+x.id+'" data-v="'+(w.official?'0':'1')+'">'+(w.official?'Remove gold badge':'Make official (gold)')+'</button></div>'}
+
+const hasDetails=()=>{const r=RD();return !!(r.n&&r.l)};
+function introSheet(){
+ if($('intro'))return;const r=RD();
+ const d=document.createElement('section');d.id='intro';d.setAttribute('role','dialog');d.setAttribute('aria-label','Your name and level');
+ d.innerHTML='<h2>Welcome! What should we call you?</h2><p class="meta">Add your name and level once. We use them whenever you comment, so you never type them again.</p><form id="if"><label>Your name<input name="n" maxlength="40" autocomplete="name" value="'+esc(r.n||'')+'"></label><label>Your level<select name="l"><option value="">Select your level</option>'+LVLS.map(l=>'<option'+(r.l===l?' selected':'')+'>'+l+'</option>').join('')+'</select></label><p id="ie" class="rerr meta" role="alert"></p><div class="row"><button type="button" class="btn" data-intro="save">Continue</button><button type="button" class="btn alt" data-intro="skip">Not now</button></div></form>';
+ d.addEventListener('click',e=>{const b=e.target.closest('[data-intro]');if(!b)return;
+  if(b.dataset.intro==='skip'){store.setItem('fj-intro','1');d.remove();return}
+  const f=$('if'),n=f.elements.n.value.trim(),l=f.elements.l.value,er=$('ie');
+  if(n.length<2){er.textContent='Please enter your name (at least 2 letters).';return}
+  if(/(https?:|www\.|\.(com|net|org|ng|io))/i.test(n)){er.textContent='Names cannot contain links.';return}
+  if(!l){er.textContent='Please choose your level.';return}
+  store.setItem('fj-reader',JSON.stringify({n,l}));store.setItem('fj-intro','1');d.remove();cmDraw();say('Welcome, '+n+' ✓')});
+ document.body.appendChild(d);
+}
+function maybeIntro(){if(store.getItem('fj-intro')==='1'||hasDetails()||ME||$('intro'))return;setTimeout(()=>{if(store.getItem('fj-intro')!=='1'&&!hasDetails()&&!ME&&!$('intro'))introSheet()},1200)}
 const link=p=>location.origin+'/a/'+p.slug;
 const share=p=>'<div class="row share">'+(navigator.share?'<button type="button" class="btn" data-a="nshare" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share…</button>':'')+bmBtn(p)+'<a class="btn alt" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div>';
 const related=p=>{const L=POSTS.filter(x=>x.cat===p.cat&&x.slug!==p.slug).slice(0,3);return L.length?'<h2 class="sec" style="margin-top:2.5rem">More in '+esc(catName(p.cat))+'</h2>'+L.map(item).join(''):''};
@@ -347,7 +368,7 @@ function loadMe(){
   await sbReady;
   const {data:{session}}=await sb.auth.getSession();let me=null;
   if(session){const {data}=await sb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();if(data&&data.active)me={id:data.id,role:data.role,name:data.full_name||data.email}}
-  ME=me;
+  ME=me;if(me){const x=document.getElementById('intro');if(x)x.remove()}
  })().finally(()=>{MEP=null});
  return MEP;
 }
@@ -492,6 +513,7 @@ async function route(){
     '<aside class="side"><h2>Opportunities</h2><p class="small">Checked by our verification desk before we publish.</p>'+(opp.length?opp.map(oppRow).join(''):'<p class="small">No open opportunities right now. Check back soon.</p>')+'<a class="back" href="#opportunities" style="margin:.5rem 0 0">All opportunities ›</a></aside></div>';
   }
  }
+ if(!/^(login|dashboard|write|team|sections|pages|profile|join-)/.test(h))maybeIntro();
  fillViews();
  window.scrollTo(0,0);
 }
@@ -516,6 +538,7 @@ app.addEventListener('click',async e=>{
   if(a==='sgopen'){e.preventDefault();store.removeItem(sgKey());return go('dashboard')}
   if(a==='moreh'){const m=$('mr');if(m)m.hidden=false;b.parentNode.remove();return}
   if(a==='bm'){const sl=b.dataset.s;let L=SV();const on=!L.includes(sl);L=on?[...L,sl]:L.filter(x=>x!==sl);store.setItem('fj-saved',JSON.stringify(L));document.querySelectorAll('[data-a=bm]').forEach(x=>{if(x.dataset.s===sl)x.textContent=on?'★ Saved':'☆ Save'});svCount();return say(on?'Saved for later.':'Removed from saved.')}
+  if(a==='chg'){introSheet();return}
   if(a==='crep'){document.querySelectorAll('.rpbox').forEach(x=>{x.innerHTML=''});$('rb-'+id).innerHTML='<textarea id="rt-'+id+'" rows="2" maxlength="1000" placeholder="Write a reply as '+esc(ME.name)+'" aria-label="Reply"></textarea><div class="row"><button type="button" class="btn" data-a="crepost" data-id="'+id+'">Post reply</button><button type="button" class="btn alt" data-a="crepx" data-id="'+id+'">Cancel</button></div><p class="meta rerr" id="re-'+id+'" role="alert"></p>';$('rt-'+id).focus();return}
   if(a==='crepx'){$('rb-'+id).innerHTML='';return}
   if(a==='crepost'){const post=POSTS.find(x=>x.slug===($('cm')||{}).dataset.s),t=($('rt-'+id)||{}).value||'',er=$('re-'+id);if(!post)return;if(t.trim().length<2){er.textContent='Write a reply first.';return}
@@ -562,6 +585,7 @@ addEventListener('scroll',rpu,{passive:true});addEventListener('resize',rpu);
 app.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-trk]');if(a&&CUR)track(CUR,a.dataset.trk)});
 try{store.removeItem('fj-notrack')}catch(e){}
 svCount();
+$('mine').onclick=()=>introSheet();
 $('tour').onclick=()=>{store.removeItem('fj-welcome');go('')};
 $('bt').onclick=()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 let dip;addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e});
