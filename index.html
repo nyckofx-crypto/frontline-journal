@@ -136,6 +136,12 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .pg{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:.3rem 0 .8rem}.pg>div{height:100%;background:var(--royal);border-radius:6px}
 .vt{width:1.1em;height:1.1em;vertical-align:-.2em;margin-left:.15rem;flex:none}
 .bld{opacity:.55;font-size:.8em;white-space:nowrap}
+.cmi.rp{margin-left:1.1rem;border-left:3px solid var(--line);padding-left:.8rem}.cmr{margin:.2rem 0 0!important}
+.stf{font:700 .72rem var(--head);background:#1d2f63;color:#fff;padding:.1rem .6rem;border-radius:2rem}
+:root[data-theme="dark"] .stf{background:#9cc4ff;color:#0c1426}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stf{background:#9cc4ff;color:#0c1426}}
+.lnk.rl{color:var(--royal);margin-left:0;padding-left:0}
+.rpbox textarea{display:block;width:100%;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);margin:.4rem 0}
+.rerr{color:#c0392b;font-weight:600}
 </style>
 </head>
 <body>
@@ -150,7 +156,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 <div id="toast" role="status" hidden></div>
 <footer><div class="wrap">
   <a href="#about">About</a><a href="#editorial-policy">Editorial Policy</a><a href="#contact">Contact</a><a href="#login">Staff</a><button type="button" id="inst" class="ftlink">Add to Home Screen</button><button type="button" id="tour" class="ftlink">Quick guide</button>
-  <p>© 2026 Frontline Journal. Informed, credible, modern. <span class="bld">Build 21 Dec · badge</span></p>
+  <p>© 2026 Frontline Journal. Informed, credible, modern. <span class="bld">Build 24 Dec · gold</span></p>
 </div></footer>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" onload="window.__initSb&&__initSb()"></script>
 <script>
@@ -189,15 +195,18 @@ const DEV=()=>{let d=store.getItem('fj-device');if(!d||d.length<8){d=(window.cry
 const RD=()=>{try{return JSON.parse(store.getItem('fj-reader')||'{}')||{}}catch(e){return{}}};
 let CM=[];
 const isMod=()=>ME&&['editor_in_chief','publishing_admin'].includes(ME.role);
+
+const cmItem=(c,rep)=>'<div class="cmi'+(rep?' rp':'')+'"><div class="cmh"><b>'+esc(c.author_name)+'</b>'+(c.staff_badge?vtick(c.staff_badge):'')+(c.is_staff?'<span class="stf">'+esc(c.staff_role||'Staff')+'</span>':'<span class="lv">'+esc(c.author_level)+'</span>')+'<span class="meta">'+fmt(c.created_at)+'</span>'+(isMod()?'<button type="button" class="lnk" data-a="cdel" data-id="'+c.id+'">Delete</button>':'')+'</div>'+(c.reply_to?'<p class="meta cmr">Replying to '+esc(c.reply_to)+'</p>':'')+'<p>'+esc(c.body).replace(/\n/g,'<br>')+'</p>'+(ME?'<button type="button" class="lnk rl" data-a="crep" data-id="'+c.id+'">Reply</button>':'')+'<div class="rpbox" id="rb-'+c.id+'"></div></div>';
+const cmThreads=()=>CM.filter(c=>!c.parent_id).map(t=>cmItem(t,false)+CM.filter(r=>r.parent_id===t.id).map(r=>cmItem(r,true)).join('')).join('');
 function cmDraw(){const el=$('cm');if(!el)return;const r=RD();const old=$('cf')?{n:$('cf').elements.n.value,l:$('cf').elements.l.value,b:$('cf').elements.b.value}:null;
  el.innerHTML='<h2 class="sec" style="margin-top:2.5rem">Comments ('+CM.length+')</h2>'+
- (CM.length?CM.map(c=>'<div class="cmi"><div class="cmh"><b>'+esc(c.author_name)+'</b><span class="lv">'+esc(c.author_level)+'</span><span class="meta">'+fmt(c.created_at)+'</span>'+(isMod()?'<button type="button" class="lnk" data-a="cdel" data-id="'+c.id+'">Delete</button>':'')+'</div><p>'+esc(c.body).replace(/\n/g,'<br>')+'</p></div>').join(''):'<p class="meta">No comments yet. Be the first to share your thoughts.</p>')+
+ (CM.length?cmThreads():'<p class="meta">No comments yet. Be the first to share your thoughts.</p>')+
  '<form id="cf" class="form" style="margin-top:1.2rem"><label>Your name<input name="n" required minlength="2" maxlength="40" autocomplete="name" value="'+esc(r.n||'')+'"></label><label>Your level<select name="l" required><option value="">Select your level</option>'+LVLS.map(l=>'<option'+(r.l===l?' selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Comment<textarea name="b" required minlength="2" maxlength="1000" rows="3"></textarea></label><label class="hp" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label><p id="ce" class="meta" role="alert"></p><div class="row"><button type="button" class="btn" data-a="cpost">Post comment</button></div><p class="meta">Be respectful. Links are not allowed.</p></form>';if(old){const f=$('cf');f.elements.n.value=old.n;f.elements.l.value=old.l;f.elements.b.value=old.b}}
 async function loadComments(post){
- const r=await REST('comments?select=id,author_name,author_level,body,created_at&article_id=eq.'+encodeURIComponent(post.id)+'&order=created_at.asc&limit=200');
+ const r=await REST('comments?select=id,author_name,author_level,body,created_at,parent_id,is_staff,staff_role,staff_badge,reply_to&article_id=eq.'+encodeURIComponent(post.id)+'&order=created_at.asc&limit=200');
  const el=$('cm');if(!el||el.dataset.s!==post.slug)return;
  CM=r.error?[]:(r.data||[]);cmDraw();
- sbReady.then(async()=>{if(!ME)await loadMe();const e2=$('cm');if(ME&&isMod()&&e2&&e2.dataset.s===post.slug)cmDraw()}).catch(()=>{});
+ sbReady.then(async()=>{if(!ME)await loadMe();const e2=$('cm');if(ME&&e2&&e2.dataset.s===post.slug)cmDraw()}).catch(()=>{});
 }
 async function postComment(b){
  const f=$('cf'),ce=$('ce'),post=POSTS.find(x=>x.slug===($('cm')||{}).dataset.s);if(!f||!post)return;
@@ -262,15 +271,16 @@ async function doJoin(b){
  }catch(x){fail('Something went wrong. Check your connection and try again.')}
 }
 
-const VTICK=' <svg class="vt" viewBox="0 0 24 24" role="img" aria-label="Verified writer"><title>Verified writer</title><rect x="3" y="3" width="18" height="18" rx="5" fill="#1d9bf0"/><rect x="3" y="3" width="18" height="18" rx="5" fill="#1d9bf0" transform="rotate(45 12 12)"/><path d="M7.6 12.4l3 3 5.8-6.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const vtick=k=>{const g=k==='gold',c=g?'#e5a800':'#1d9bf0',l=g?'Official account':'Verified writer';return ' <svg class="vt" viewBox="0 0 24 24" role="img" aria-label="'+l+'"><title>'+l+'</title><rect x="3" y="3" width="18" height="18" rx="5" fill="'+c+'"/><rect x="3" y="3" width="18" height="18" rx="5" fill="'+c+'" transform="rotate(45 12 12)"/><path d="M7.6 12.4l3 3 5.8-6.2" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+const VTICK=vtick('blue');
 let WP=null,WR={min_articles:30,min_reads:5000};
 const num=n=>(+n).toLocaleString('en'),plc=(n,w)=>num(n)+' '+w+(+n===1?'':'s');
 async function loadWP(){try{const [a,b]=await Promise.all([sb.rpc('writer_progress'),REST('rpc/verification_rules',{method:'POST',body:'{}'})]);WP={};(a.data||[]).forEach(x=>{WP[x.user_id]=x});if(b.data&&b.data[0])WR=b.data[0]}catch(e){WP=null}}
 const pbar=(n,max)=>'<div class="pg" role="img" aria-label="'+n+' of '+max+'"><div style="width:'+Math.min(100,Math.round(n/max*100))+'%"></div></div>';
-function progressCard(uid){const w=WP&&WP[uid];return w&&w.verified?'<p class="meta">'+VTICK+' Your account is verified.</p>':''}
+function progressCard(uid){const w=WP&&WP[uid];if(!w)return'';if(w.official)return'<p class="meta">'+vtick('gold')+' This is an official account.</p>';return w.verified?'<p class="meta">'+VTICK+' Your account is verified.</p>':''}
 const badgeReady=x=>{const w=WP&&WP[x.id];return !!w&&!w.verified&&+w.published>=WR.min_articles&&+w.reads>=WR.min_reads};
 function memberBadge(x){const w=WP&&WP[x.id];if(!w)return'';const pub=+w.published,rd=+w.reads,ok=badgeReady(x);
- return'<p class="meta">'+(w.verified?VTICK+' <b>Verified</b>':plc(pub,'published article')+' of '+num(WR.min_articles)+' · '+plc(rd,'read')+' of '+num(WR.min_reads)+(ok?' · <b>Ready for the badge</b>':''))+'</p><div class="row"><button class="btn'+(w.verified||!ok?' alt':'')+'" data-a="vw" data-id="'+x.id+'" data-v="'+(w.verified?'0':'1')+'">'+(w.verified?'Remove verified badge':'Award verified badge')+'</button></div>'}
+ return'<p class="meta">'+(w.official?vtick('gold')+' <b>Official account</b>':w.verified?VTICK+' <b>Verified</b>':plc(pub,'published article')+' of '+num(WR.min_articles)+' · '+plc(rd,'read')+' of '+num(WR.min_reads)+(ok?' · <b>Ready for the badge</b>':''))+'</p><div class="row"><button class="btn'+(w.verified||!ok?' alt':'')+'" data-a="vw" data-id="'+x.id+'" data-v="'+(w.verified?'0':'1')+'">'+(w.verified?'Remove verified badge':'Award verified badge')+'</button> <button class="btn alt" data-a="gd" data-id="'+x.id+'" data-v="'+(w.official?'0':'1')+'">'+(w.official?'Remove gold badge':'Make official (gold)')+'</button></div>'}
 const link=p=>location.origin+'/a/'+p.slug;
 const share=p=>'<div class="row share">'+(navigator.share?'<button type="button" class="btn" data-a="nshare" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share…</button>':'')+bmBtn(p)+'<a class="btn alt" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div>';
 const related=p=>{const L=POSTS.filter(x=>x.cat===p.cat&&x.slug!==p.slug).slice(0,3);return L.length?'<h2 class="sec" style="margin-top:2.5rem">More in '+esc(catName(p.cat))+'</h2>'+L.map(item).join(''):''};
@@ -312,18 +322,18 @@ let tt;const say=t=>{const e=$('toast');e.textContent=t;e.hidden=!t;clearTimeout
 const go=h=>{if(location.pathname!=='/'){history.pushState(null,'','/'+(h?'#'+h:''));return route()}if(location.hash.slice(1)===h)route();else location.hash=h};
 function applyData(c,a,p){
  CATS=(c||[]).map(x=>({id:x.slug,name:x.name,note:x.note,uuid:x.id}));
- POSTS=(a||[]).map(x=>({id:x.id,slug:x.slug,cat:x.categories.slug,ver:x.verified,src:x.source_url,img:safeUrl(x.cover_image),dl:x.deadline,date:fmt(x.published_at),by:x.byline||'Frontline Journal',bv:!!x.byline_verified,title:x.title,summary:x.summary,body:x.body}));
+ POSTS=(a||[]).map(x=>({id:x.id,slug:x.slug,cat:x.categories.slug,ver:x.verified,src:x.source_url,img:safeUrl(x.cover_image),dl:x.deadline,date:fmt(x.published_at),by:x.byline||'Frontline Journal',bv:x.byline_official?'gold':(x.byline_verified?'blue':''),title:x.title,summary:x.summary,body:x.body}));
  PAGES={};(p||[]).forEach(x=>PAGES[x.slug]={title:x.title,html:x.body});
 }
 async function load(){
  let c,a,p;
  try{
-  [c,a,p]=await Promise.all([REST('categories?select=*&order=sort_order'),REST('articles?select=id,slug,title,summary,body,byline,byline_verified,verified,source_url,deadline,published_at,cover_image,categories(slug)&status=eq.published&order=published_at.desc'),REST('pages?select=*')]);
+  [c,a,p]=await Promise.all([REST('categories?select=*&order=sort_order'),REST('articles?select=id,slug,title,summary,body,byline,byline_verified,byline_official,verified,source_url,deadline,published_at,cover_image,categories(slug)&status=eq.published&order=published_at.desc'),REST('pages?select=*')]);
   if(c.error||a.error||p.error)throw 0;
  }catch(e){
   await sbReady;
   [c,a,p]=await Promise.all([sb.from('categories').select('*').order('sort_order'),
-   sb.from('articles').select('id,slug,title,summary,body,byline,byline_verified,verified,source_url,deadline,published_at,cover_image,categories(slug)').eq('status','published').order('published_at',{ascending:false}),
+   sb.from('articles').select('id,slug,title,summary,body,byline,byline_verified,byline_official,verified,source_url,deadline,published_at,cover_image,categories(slug)').eq('status','published').order('published_at',{ascending:false}),
    sb.from('pages').select('*')]);
  }
  const sig=JSON.stringify([c.data||[],a.data||[],p.data||[]]),changed=sig!==LASTSIG;LASTSIG=sig;
@@ -464,7 +474,7 @@ async function route(){
   const post=POSTS.find(p=>p.slug===h),cat=CATS.find(c=>c.id===h),page=PAGES[h];
   if(post){
    document.title=post.title+' · Frontline Journal';
-   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+(post.bv?VTICK:'')+' · '+post.date+' · '+rt(post.body)+' min read<span id="rc" data-s="'+post.slug+'"></span></div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+'<div id="abody">'+body(post.body)+'</div>'+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" data-trk="link" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
+   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+(post.bv?vtick(post.bv):'')+' · '+post.date+' · '+rt(post.body)+' min read<span id="rc" data-s="'+post.slug+'"></span></div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+'<div id="abody">'+body(post.body)+'</div>'+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" data-trk="link" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
    document.body.classList.add('reading');rpu();loadComments(post);CUR=post;T0=Date.now();READ_DONE=false;showStats(post);track(post,'view').then(()=>showStats(post,true));setTimeout(readCheck,15500);
   } else if(cat){
    const list=POSTS.filter(p=>p.cat===cat.id);
@@ -506,6 +516,13 @@ app.addEventListener('click',async e=>{
   if(a==='sgopen'){e.preventDefault();store.removeItem(sgKey());return go('dashboard')}
   if(a==='moreh'){const m=$('mr');if(m)m.hidden=false;b.parentNode.remove();return}
   if(a==='bm'){const sl=b.dataset.s;let L=SV();const on=!L.includes(sl);L=on?[...L,sl]:L.filter(x=>x!==sl);store.setItem('fj-saved',JSON.stringify(L));document.querySelectorAll('[data-a=bm]').forEach(x=>{if(x.dataset.s===sl)x.textContent=on?'★ Saved':'☆ Save'});svCount();return say(on?'Saved for later.':'Removed from saved.')}
+  if(a==='crep'){document.querySelectorAll('.rpbox').forEach(x=>{x.innerHTML=''});$('rb-'+id).innerHTML='<textarea id="rt-'+id+'" rows="2" maxlength="1000" placeholder="Write a reply as '+esc(ME.name)+'" aria-label="Reply"></textarea><div class="row"><button type="button" class="btn" data-a="crepost" data-id="'+id+'">Post reply</button><button type="button" class="btn alt" data-a="crepx" data-id="'+id+'">Cancel</button></div><p class="meta rerr" id="re-'+id+'" role="alert"></p>';$('rt-'+id).focus();return}
+  if(a==='crepx'){$('rb-'+id).innerHTML='';return}
+  if(a==='crepost'){const post=POSTS.find(x=>x.slug===($('cm')||{}).dataset.s),t=($('rt-'+id)||{}).value||'',er=$('re-'+id);if(!post)return;if(t.trim().length<2){er.textContent='Write a reply first.';return}
+   b.disabled=true;const old=b.textContent;b.textContent='Posting…';
+   const {error}=await sb.from('comments').insert({article_id:post.id,parent_id:id,is_staff:true,author_name:ME.name||'Staff',author_level:'Staff',device_id:ME.id,body:t.trim()});
+   if(error){b.disabled=false;b.textContent=old;er.textContent='Could not post the reply. '+error.message;return}
+   await loadComments(post);say('Reply posted ✓');return}
   if(a==='cpost')return postComment(b);
   if(a==='cdel'){if(!confirm('Delete this comment? This cannot be undone.'))return;b.disabled=true;const {data,error}=await sb.from('comments').delete().eq('id',id).select('id');if(error||!(data&&data.length)){b.disabled=false;return say('Could not delete this comment.')}CM=CM.filter(c=>c.id!==id);cmDraw();return say('Comment deleted.')}
   if(a==='nshare'){try{await navigator.share({title:b.dataset.t,url:b.dataset.u})}catch(x){}return}
@@ -519,7 +536,8 @@ app.addEventListener('click',async e=>{
   busy(b);r=await sb.from('articles').delete().eq('id',id).select('id');
   if(!r.error&&!(r.data&&r.data.length))r={error:{message:'Could not delete this article. You may not have permission.'}};
   if(!r.error){await load();say('Article deleted.')}}
- else if(a==='vw'){const on=b.dataset.v==='1';if(!confirm(on?'Award the verified writer badge to this person? It will show next to their name on all their articles.':'Remove the verified writer badge from this person?'))return;busy(b);r=await sb.rpc('set_writer_verified',{p_user:id,p_value:on});if(!r.error){WP=null;say(on?'Badge awarded ✓':'Badge removed.')}}
+ else if(a==='gd'){const on=b.dataset.v==='1';if(!confirm(on?'Make this an official account? It gets the gold badge next to its name on every article and reply.':'Remove the gold badge from this account?'))return;busy(b);r=await sb.rpc('set_account_official',{p_user:id,p_value:on});if(!r.error){WP=null;say(on?'Gold badge awarded ✓':'Gold badge removed.')}}
+  else if(a==='vw'){const on=b.dataset.v==='1';if(!confirm(on?'Award the verified writer badge to this person? It will show next to their name on all their articles.':'Remove the verified writer badge from this person?'))return;busy(b);r=await sb.rpc('set_writer_verified',{p_user:id,p_value:on});if(!r.error){WP=null;say(on?'Badge awarded ✓':'Badge removed.')}}
   else if(a==='ver'){busy(b);r=await sb.from('articles').update({verified:b.dataset.v==='1'}).eq('id',id)}
  else if(a==='inv'){e.preventDefault();const f=$('iv');if(!f.reportValidity())return;r=await sb.from('staff_invites').insert({email:f.elements.e.value.trim().toLowerCase(),role:f.elements.r.value}).select('token');if(!r.error){NEWINV=r.data&&r.data[0]&&r.data[0].token;say('Invite link ready. Share it below.')}}
  else if(a==='cx')r=await sb.from('staff_invites').delete().eq('email',id);
