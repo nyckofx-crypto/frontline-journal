@@ -139,7 +139,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .cmi.rp{margin-left:1.1rem;border-left:3px solid var(--line);padding-left:.8rem}.cmr{margin:.2rem 0 0!important}
 .stf{font:700 .72rem var(--head);background:#1d2f63;color:#fff;padding:.1rem .6rem;border-radius:2rem}
 :root[data-theme="dark"] .stf{background:#9cc4ff;color:#0c1426}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stf{background:#9cc4ff;color:#0c1426}}
-.lnk.rl{color:var(--royal);margin-left:0;padding-left:0}
+.lnk.rl{color:var(--royal);margin-left:0;padding:.35rem 0;min-height:34px}
 .rpbox textarea{display:block;width:100%;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);margin:.4rem 0}
 .rerr{color:#c0392b;font-weight:600}
 #intro{position:fixed;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--bg);color:var(--ink);border-top:3px solid var(--royal);border-radius:14px 14px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.28);padding:1.1rem 1.2rem calc(1rem + env(safe-area-inset-bottom,0px));z-index:45}
@@ -151,6 +151,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 .btn.like{min-width:5.6rem}.like .hrt{font-size:1.1em;line-height:1}.like.on .hrt{color:#e0245e;animation:hpop .28s ease}
 :root[data-theme="dark"] .like.on .hrt{color:#ff6b8b}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .like.on .hrt{color:#ff6b8b}}
 @keyframes hpop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}@media (prefers-reduced-motion:reduce){.like.on .hrt{animation:none}}
+.shm{display:flex;flex-wrap:wrap;gap:.6rem;flex-basis:100%}.shm[hidden]{display:none}
+.cma{display:flex;flex-wrap:wrap;gap:0 1.4rem;align-items:center}.cma .lnk{margin:0;padding:.35rem 0;min-height:34px}
 </style>
 </head>
 <body>
@@ -165,7 +167,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 <div id="toast" role="status" hidden></div>
 <footer><div class="wrap">
   <a href="#about">About</a><a href="#editorial-policy">Editorial Policy</a><a href="#contact">Contact</a><a href="#login">Staff</a><button type="button" id="inst" class="ftlink">Add to Home Screen</button><button type="button" id="tour" class="ftlink">Quick guide</button><button type="button" id="mine" class="ftlink">My details</button>
-  <p>© 2026 Frontline Journal. Informed, credible, modern. <span class="bld">Build 26 Dec · search + likes</span></p>
+  <p>© 2026 Frontline Journal. Informed, credible, modern. <span class="bld">Build 27 Dec · tidy</span></p>
 </div></footer>
 <script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" onload="window.__initSb&&__initSb()"></script>
 <script>
@@ -205,7 +207,7 @@ const RD=()=>{try{return JSON.parse(store.getItem('fj-reader')||'{}')||{}}catch(
 let CM=[];
 const isMod=()=>ME&&['editor_in_chief','publishing_admin'].includes(ME.role);
 
-const cmItem=(c,rep)=>'<div class="cmi'+(rep?' rp':'')+'"><div class="cmh"><b>'+esc(c.author_name)+'</b>'+(c.staff_badge?vtick(c.staff_badge):'')+(c.is_staff?'<span class="stf">'+esc(c.staff_role||'Staff')+'</span>':'<span class="lv">'+esc(c.author_level)+'</span>')+'<span class="meta">'+fmt(c.created_at)+'</span>'+(isMod()?'<button type="button" class="lnk" data-a="cdel" data-id="'+c.id+'">Delete</button>':'')+'</div>'+(c.reply_to?'<p class="meta cmr">Replying to '+esc(c.reply_to)+'</p>':'')+'<p>'+esc(c.body).replace(/\n/g,'<br>')+'</p>'+(ME?'<button type="button" class="lnk rl" data-a="crep" data-id="'+c.id+'">Reply</button>':'')+'<div class="rpbox" id="rb-'+c.id+'"></div></div>';
+const cmItem=(c,rep)=>'<div class="cmi'+(rep?' rp':'')+'"><div class="cmh"><b>'+esc(c.author_name)+'</b>'+(c.staff_badge?vtick(c.staff_badge):'')+(c.is_staff?'<span class="stf">'+esc(c.staff_role||'Staff')+'</span>':'<span class="lv">'+esc(c.author_level)+'</span>')+'<span class="meta">'+fmt(c.created_at)+'</span>'+'</div>'+(c.reply_to?'<p class="meta cmr">Replying to '+esc(c.reply_to)+'</p>':'')+'<p>'+esc(c.body).replace(/\n/g,'<br>')+'</p>'+((ME||isMod())?'<div class="cma">'+(ME?'<button type="button" class="lnk rl" data-a="crep" data-id="'+c.id+'">Reply</button>':'')+(isMod()?'<button type="button" class="lnk" data-a="cdel" data-id="'+c.id+'">Delete</button>':'')+'</div>':'')+'<div class="rpbox" id="rb-'+c.id+'"></div></div>';
 const cmThreads=()=>CM.filter(c=>!c.parent_id).map(t=>cmItem(t,false)+CM.filter(r=>r.parent_id===t.id).map(r=>cmItem(r,true)).join('')).join('');
 function cmDraw(){const el=$('cm');if(!el)return;const r=RD();const old=$('cf')?{n:$('cf').elements.n.value,l:$('cf').elements.l.value,b:$('cf').elements.b.value}:null;
  el.innerHTML='<h2 class="sec" style="margin-top:2.5rem">Comments ('+CM.length+')</h2>'+
@@ -312,7 +314,7 @@ function introSheet(){
 }
 function maybeIntro(){if(store.getItem('fj-intro')==='1'||hasDetails()||ME||$('intro'))return;setTimeout(()=>{if(store.getItem('fj-intro')!=='1'&&!hasDetails()&&!ME&&!$('intro'))introSheet()},1200)}
 const link=p=>location.origin+'/a/'+p.slug;
-const share=p=>'<div class="row share">'+likeBtn(p)+(navigator.share?'<button type="button" class="btn" data-a="nshare" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share…</button>':'')+bmBtn(p)+'<a class="btn alt" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div>';
+const share=p=>'<div class="row share">'+likeBtn(p)+bmBtn(p)+'<button type="button" class="btn alt" data-a="share" data-u="'+esc(link(p))+'" data-t="'+esc(p.title)+'">Share</button><div class="shm" hidden><a class="btn alt" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+encodeURIComponent(p.title+' '+link(p))+'">WhatsApp</a><button type="button" class="btn alt" data-a="copy" data-u="'+esc(link(p))+'">Copy link</button></div></div>';
 const related=p=>{const L=POSTS.filter(x=>x.cat===p.cat&&x.slug!==p.slug).slice(0,3);return L.length?'<h2 class="sec" style="margin-top:2.5rem">More in '+esc(catName(p.cat))+'</h2>'+L.map(item).join(''):''};
 const RES=['search','login','dashboard','write','team','sections','pages','profile','about','contact','editorial-policy'];let PG=null;
 const editorHtml=v=>'<div class="tb" role="toolbar" aria-label="Formatting">'+[['b','Bold'],['i','Italic'],['h','Heading'],['l','List'],['q','Quote'],['k','Link'],['m','Image']].map(x=>'<button type="button" class="btn alt" data-a="fmt" data-k="'+x[0]+'">'+x[1]+'</button>').join('')+'<button type="button" class="btn alt" data-a="prev">Preview</button></div><textarea id="ed" name="b" rows="14">'+esc(v)+'</textarea><div id="pv" class="pv" hidden></div>';
@@ -505,7 +507,7 @@ async function route(){
   const post=POSTS.find(p=>p.slug===h),cat=CATS.find(c=>c.id===h),page=PAGES[h];
   if(post){
    document.title=post.title+' · Frontline Journal';
-   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+(post.bv?vtick(post.bv):'')+' · '+post.date+' · '+rt(post.body)+' min read<span id="rc" data-s="'+post.slug+'"></span></div>'+cdHtml(post)+share(post).replace('class="row share"','class="row share sh2"')+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+'<div id="abody">'+body(post.body)+'</div>'+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" data-trk="link" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
+   app.innerHTML='<article><a class="back" href="/">‹ Back to home</a><span class="tag">'+(post.ver?'<span class="ver">Verified</span>':'')+esc(catName(post.cat))+'</span><h1>'+esc(post.title)+'</h1><div class="meta">By '+esc(post.by)+(post.bv?vtick(post.bv):'')+' · '+post.date+' · '+rt(post.body)+' min read<span id="rc" data-s="'+post.slug+'"></span></div>'+cdHtml(post)+(post.img?'<img class="cover" src="'+esc(post.img)+'" alt="">':'')+'<div id="abody">'+body(post.body)+'</div>'+(post.cat==='opportunities'&&(safeUrl(post.src)||post.dl)?'<p class="meta">'+(post.dl?'Deadline: '+fmt(post.dl+'T12:00:00')+'. ':'')+(safeUrl(post.src)?'<a href="'+esc(safeUrl(post.src))+'" data-trk="link" rel="noopener noreferrer" target="_blank">Official source</a>':'')+'</p>':'')+share(post)+welcomeCard()+'<section id="cm" class="cm" data-s="'+post.slug+'"></section>'+related(post)+'</article>';
    document.body.classList.add('reading');rpu();loadComments(post);CUR=post;T0=Date.now();READ_DONE=false;showStats(post);track(post,'view').then(()=>showStats(post,true));setTimeout(readCheck,15500);
   } else if(cat){
    const list=POSTS.filter(p=>p.cat===cat.id);
@@ -548,10 +550,11 @@ app.addEventListener('click',async e=>{
   if(a==='sgopen'){e.preventDefault();store.removeItem(sgKey());return go('dashboard')}
   if(a==='moreh'){const m=$('mr');if(m)m.hidden=false;b.parentNode.remove();return}
   if(a==='bm'){const sl=b.dataset.s;let L=SV();const on=!L.includes(sl);L=on?[...L,sl]:L.filter(x=>x!==sl);store.setItem('fj-saved',JSON.stringify(L));document.querySelectorAll('[data-a=bm]').forEach(x=>{if(x.dataset.s===sl)x.textContent=on?'★ Saved':'☆ Save'});svCount();return say(on?'Saved for later.':'Removed from saved.')}
+  if(a==='share'){if(navigator.share){try{await navigator.share({title:b.dataset.t,url:b.dataset.u})}catch(x){}return}const m=b.parentNode.querySelector('.shm');if(m)m.hidden=!m.hidden;return}
   if(a==='like'){let L=LK();const on=!L.includes(id);L=on?[...L,id]:L.filter(x=>x!==id);store.setItem('fj-likes',JSON.stringify(L));COUNTS=COUNTS||{};const c=COUNTS[id]||(COUNTS[id]={article_id:id,views:0,reads:0,links:0,likes:0});c.likes=Math.max(0,(+c.likes||0)+(on?1:-1));paintLike(id);
    REST('rpc/set_like',{method:'POST',body:JSON.stringify({p_article:id,p_device:DEV(),p_like:on})}).then(r=>{const t=Array.isArray(r.data)?r.data[0]:r.data;if(!r.error&&t!=null&&!isNaN(+t)){c.likes=+t;paintLike(id)}}).catch(()=>{});return}
   if(a==='chg'){introSheet();return}
-  if(a==='crep'){document.querySelectorAll('.rpbox').forEach(x=>{x.innerHTML=''});$('rb-'+id).innerHTML='<textarea id="rt-'+id+'" rows="2" maxlength="1000" placeholder="Write a reply as '+esc(ME.name)+'" aria-label="Reply"></textarea><div class="row"><button type="button" class="btn" data-a="crepost" data-id="'+id+'">Post reply</button><button type="button" class="btn alt" data-a="crepx" data-id="'+id+'">Cancel</button></div><p class="meta rerr" id="re-'+id+'" role="alert"></p>';$('rt-'+id).focus();return}
+  if(a==='crep'){const wasOpen=$('rb-'+id).innerHTML!=='';document.querySelectorAll('.rpbox').forEach(x=>{x.innerHTML=''});if(wasOpen)return;$('rb-'+id).innerHTML='<textarea id="rt-'+id+'" rows="2" maxlength="1000" placeholder="Write a reply as '+esc(ME.name)+'" aria-label="Reply"></textarea><div class="row"><button type="button" class="btn" data-a="crepost" data-id="'+id+'">Post reply</button><button type="button" class="btn alt" data-a="crepx" data-id="'+id+'">Cancel</button></div><p class="meta rerr" id="re-'+id+'" role="alert"></p>';$('rt-'+id).focus();return}
   if(a==='crepx'){$('rb-'+id).innerHTML='';return}
   if(a==='crepost'){const post=POSTS.find(x=>x.slug===($('cm')||{}).dataset.s),t=($('rt-'+id)||{}).value||'',er=$('re-'+id);if(!post)return;if(t.trim().length<2){er.textContent='Write a reply first.';return}
    b.disabled=true;const old=b.textContent;b.textContent='Posting…';
